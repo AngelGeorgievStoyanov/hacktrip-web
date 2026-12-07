@@ -20,11 +20,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { adminApi } from '@/api/admin';
 import type { AdminUserSortField, AdminUserSortOrder } from '@/api/admin';
-import { UserOutlineIcon } from '@/constants/icons';
+import { ArrowCircleDownIcon, ArrowCircleUpIcon, UserOutlineIcon } from '@/constants/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useConfirm } from '@/components/common/ConfirmDialog';
 import { getGenericErrorMessage } from '@/lib/errors';
@@ -146,7 +144,7 @@ export function AdminUsers() {
           color="primary"
           sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
         >
-          {sortOrder === 'asc' ? <ArrowUpwardIcon /> : <ArrowDownwardIcon />}
+          {sortOrder === 'asc' ? <ArrowCircleUpIcon /> : <ArrowCircleDownIcon />}
         </IconButton>
       </Stack>
       {data ? (
