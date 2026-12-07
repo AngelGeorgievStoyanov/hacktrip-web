@@ -13,6 +13,11 @@ import {
   GOOGLE_MAP_LOADING_INDICATOR_SIZE,
 } from '@/styles/presets/map-controls';
 
+const CAMERA_ZOOM_OUT_DURATION = 700;
+const CAMERA_ZOOM_IN_DURATION = 900;
+const CAMERA_DIRECT_DURATION = 900;
+const CAMERA_BOUNDS_PADDING = 56;
+
 export interface GoogleMapMarker {
   id: string | number;
   position: MapPosition;
@@ -20,6 +25,11 @@ export interface GoogleMapMarker {
   label?: string;
   draggable?: boolean;
   visible?: boolean;
+}
+
+interface CameraState {
+  center: MapPosition;
+  zoom: number;
 }
 
 interface GoogleMapViewProps {
@@ -42,6 +52,44 @@ interface GoogleMapViewProps {
   onUnmount?: () => void;
   renderInfoWindow?: (marker: GoogleMapMarker) => ReactNode;
   showLoading?: boolean;
+}
+
+function mercatorY(latitude: number): number {
+  const clampedLatitude = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+  const sinLatitude = Math.sin((clampedLatitude * Math.PI) / 180);
+  return 0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI);
+}
+
+/** Calculates a zoom level that keeps two coordinates inside the visible map area. */
+function getPairFitZoom(
+  first: MapPosition,
+  second: MapPosition,
+  map: google.maps.Map,
+): number {
+  const width = Math.max(map.getDiv().clientWidth - CAMERA_BOUNDS_PADDING * 2, 1);
+  const height = Math.max(map.getDiv().clientHeight - CAMERA_BOUNDS_PADDING * 2, 1);
+  const longitudeDelta = Math.abs(((second.lng - first.lng + 540) % 360) - 180) / 360;
+  const latitudeDelta = Math.abs(mercatorY(first.lat) - mercatorY(second.lat));
+  const zoomForWidth =
+    longitudeDelta > 0 ? Math.log2(width / (256 * longitudeDelta)) : 21;
+  const zoomForHeight =
+    latitudeDelta > 0 ? Math.log2(height / (256 * latitudeDelta)) : 21;
+
+  return Math.max(0, Math.min(zoomForWidth, zoomForHeight));
+}
+
+function interpolatePosition(
+  from: MapPosition,
+  to: MapPosition,
+  progress: number,
+): MapPosition {
+  const longitudeDelta = ((to.lng - from.lng + 540) % 360) - 180;
+  const longitude = from.lng + longitudeDelta * progress;
+
+  return {
+    lat: from.lat + (to.lat - from.lat) * progress,
+    lng: ((longitude + 540) % 360) - 180,
+  };
 }
 
 /** Shared renderer. Feature-specific components own controls and state; this component
@@ -69,6 +117,7 @@ export function GoogleMapView({
 }: GoogleMapViewProps) {
   const { isLoaded } = useGoogleMapsLoader();
   const mapRef = useRef<google.maps.Map | null>(null);
+  const previousFocusMarkerIdRef = useRef<string | number | null>(null);
   const centerLat = center.lat;
   const centerLng = center.lng;
 
@@ -91,12 +140,95 @@ export function GoogleMapView({
   }, [centerLat, centerLng, fitBounds]);
 
   useEffect(() => {
-    if (!mapRef.current || focusMarkerId == null) return;
-    const marker = markers.find((item) => item.id === focusMarkerId);
-    if (!marker) return;
-    mapRef.current.panTo(marker.position);
-    mapRef.current.setZoom(focusZoom ?? zoom);
-  }, [focusMarkerId, focusZoom, markers, zoom]);
+    const map = mapRef.current;
+    if (focusMarkerId == null) {
+      previousFocusMarkerIdRef.current = null;
+      return;
+    }
+    if (!map) return;
+
+    const targetMarker = markers.find((item) => item.id === focusMarkerId);
+    if (!targetMarker) return;
+
+    const previousFocusMarkerId = previousFocusMarkerIdRef.current;
+    previousFocusMarkerIdRef.current = focusMarkerId;
+
+    const previousMarker =
+      previousFocusMarkerId == null
+        ? undefined
+        : markers.find((item) => item.id === previousFocusMarkerId);
+    const currentCenter = map.getCenter()?.toJSON() ?? center;
+    const currentZoom = map.getZoom() ?? zoom;
+    const targetZoom = focusZoom ?? zoom;
+    let animationFrame = 0;
+    let cancelled = false;
+
+    const animateCamera = (
+      from: CameraState,
+      to: CameraState,
+      duration: number,
+      onComplete?: () => void,
+    ) => {
+      const startedAt = performance.now();
+
+      const animate = (now: number) => {
+        if (cancelled) return;
+
+        const linearProgress = Math.min((now - startedAt) / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - linearProgress, 3);
+
+        map.moveCamera({
+          center: interpolatePosition(from.center, to.center, easedProgress),
+          zoom: from.zoom + (to.zoom - from.zoom) * easedProgress,
+        });
+
+        if (linearProgress < 1) {
+          animationFrame = requestAnimationFrame(animate);
+        } else {
+          animationFrame = 0;
+          onComplete?.();
+        }
+      };
+
+      animationFrame = requestAnimationFrame(animate);
+    };
+
+    if (previousMarker && previousMarker.id !== targetMarker.id) {
+      const bounds = new google.maps.LatLngBounds();
+      bounds.extend(previousMarker.position);
+      bounds.extend(targetMarker.position);
+
+      const overviewCenter = bounds.getCenter().toJSON();
+      const fitZoom = getPairFitZoom(previousMarker.position, targetMarker.position, map);
+      // Always create a visible zoom-out phase, even when both points already fit on screen.
+      const overviewZoom = Math.max(0, Math.min(currentZoom - 1.5, fitZoom));
+
+      animateCamera(
+        { center: currentCenter, zoom: currentZoom },
+        { center: overviewCenter, zoom: overviewZoom },
+        CAMERA_ZOOM_OUT_DURATION,
+        () => {
+          animateCamera(
+            { center: overviewCenter, zoom: overviewZoom },
+            { center: targetMarker.position, zoom: targetZoom },
+            CAMERA_ZOOM_IN_DURATION,
+          );
+        },
+      );
+    } else {
+      // The first point selection from the all-points overview has no previous point.
+      animateCamera(
+        { center: currentCenter, zoom: currentZoom },
+        { center: targetMarker.position, zoom: targetZoom },
+        CAMERA_DIRECT_DURATION,
+      );
+    }
+
+    return () => {
+      cancelled = true;
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+    };
+  }, [center, focusMarkerId, focusZoom, markers, zoom]);
 
   if (!isLoaded) {
     return showLoading ? (
@@ -134,11 +266,13 @@ export function GoogleMapView({
             if (marker) {
               map.panTo(marker.position);
               map.setZoom(focusZoom ?? zoom);
+              previousFocusMarkerIdRef.current = focusMarkerId;
             }
           }
         }}
         onUnmount={() => {
           mapRef.current = null;
+          previousFocusMarkerIdRef.current = null;
           onUnmount?.();
         }}
         onClick={(event) => {
