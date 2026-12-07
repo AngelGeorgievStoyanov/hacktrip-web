@@ -11,6 +11,8 @@ export const MAP_TRIP_HEIGHT = 250;
 export const MAP_TRIP_OPTIONS = {
   zoomControl: true,
   gestureHandling: 'greedy',
+  // Allows the camera tween to use fractional zoom levels for smoother transitions.
+  isFractionalZoomEnabled: true,
 } as const;
 
 export const MAP_DEFAULT_ZOOM = 14;
