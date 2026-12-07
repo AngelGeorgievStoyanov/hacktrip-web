@@ -15,6 +15,7 @@ import type {
 } from '../../types';
 import {
   adminPaginationQuerySchema,
+  adminUsersQuerySchema,
   adminReportIdParams,
   adminUserUpdateSchema,
   failedLogDeleteSchema,
@@ -23,6 +24,21 @@ import {
 export interface AdminListQuery {
   page?: number;
   pageSize?: number;
+}
+
+export type AdminUserSortField =
+  | 'lastLogin'
+  | 'registrationDate'
+  | 'lastProfileUpdate'
+  | 'loginCount'
+  | 'email'
+  | 'name';
+
+export type AdminUserSortOrder = 'asc' | 'desc';
+
+export interface AdminUsersListQuery extends AdminListQuery {
+  sortBy?: AdminUserSortField;
+  sortOrder?: AdminUserSortOrder;
 }
 
 export interface AdminUserUpdateInput {
@@ -40,8 +56,8 @@ export interface FailedLogDeleteInput {
 }
 
 export const adminApi = {
-  listUsers: async (query: AdminListQuery = {}): Promise<AdminPage<AuthUserDto>> => {
-    const params = adminPaginationQuerySchema.parse(query);
+  listUsers: async (query: AdminUsersListQuery = {}): Promise<AdminPage<AuthUserDto>> => {
+    const params = adminUsersQuerySchema.parse(query);
     const { data } = await apiClient.get<AdminPage<AuthUserDto>>(`${ADMIN}/users`, { params });
     return data;
   },

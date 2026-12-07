@@ -47,3 +47,29 @@ export const adminPaginationQuerySchema = z
     ),
   })
   .strict();
+
+/** Query contract for the administrative users list; mirrors the BE schema exactly. */
+const adminUsersPageNumber = z
+  .union([z.string().regex(/^\d+$/, 'must be a positive integer.').transform(Number), z.number()])
+  .pipe(z.number().int().min(1).max(PAGE_MAX));
+
+const adminUsersPageSize = z
+  .union([z.string().regex(/^\d+$/, 'must be a positive integer.').transform(Number), z.number()])
+  .pipe(z.number().int().min(1).max(ADMIN_PAGE_SIZE_MAX));
+
+export const adminUsersQuerySchema = z
+  .object({
+    page: adminUsersPageNumber.optional(),
+    pageSize: adminUsersPageSize.optional(),
+    sortBy: z
+      .enum(['lastLogin', 'registrationDate', 'lastProfileUpdate', 'loginCount', 'email', 'name'])
+      .optional(),
+    sortOrder: z.enum(['asc', 'desc']).optional(),
+  })
+  .strict()
+  .transform(({ page, pageSize, sortBy, sortOrder }) => ({
+    page: page ?? ADMIN_PAGE_DEFAULT,
+    pageSize: pageSize ?? ADMIN_PAGE_SIZE_DEFAULT,
+    sortBy: sortBy ?? 'email',
+    sortOrder: sortOrder ?? 'asc',
+  }));
