@@ -47,3 +47,21 @@ export const adminPaginationQuerySchema = z
     ),
   })
   .strict();
+
+/** Query contract for the administrative users list; kept in sync with the BE schema. */
+export const adminUsersQuerySchema = z
+  .object({
+    page: optionalInt({ min: 1, max: PAGE_MAX }),
+    pageSize: optionalInt({ min: 1, max: ADMIN_PAGE_SIZE_MAX }),
+    sortBy: z
+      .enum(['lastLogin', 'registrationDate', 'lastProfileUpdate', 'loginCount', 'email', 'name'])
+      .optional(),
+    sortOrder: z.enum(['asc', 'desc']).optional(),
+  })
+  .strict()
+  .transform(({ page, pageSize, sortBy, sortOrder }) => ({
+    page: page ?? ADMIN_PAGE_DEFAULT,
+    pageSize: pageSize ?? ADMIN_PAGE_SIZE_DEFAULT,
+    sortBy: sortBy ?? 'email',
+    sortOrder: sortOrder ?? 'asc',
+  }));
