@@ -48,11 +48,19 @@ export const adminPaginationQuerySchema = z
   })
   .strict();
 
-/** Query contract for the administrative users list; kept in sync with the BE schema. */
+/** Query contract for the administrative users list; mirrors the BE schema exactly. */
+const adminUsersPageNumber = z
+  .union([z.string().regex(/^\d+$/, 'must be a positive integer.').transform(Number), z.number()])
+  .pipe(z.number().int().min(1).max(PAGE_MAX));
+
+const adminUsersPageSize = z
+  .union([z.string().regex(/^\d+$/, 'must be a positive integer.').transform(Number), z.number()])
+  .pipe(z.number().int().min(1).max(ADMIN_PAGE_SIZE_MAX));
+
 export const adminUsersQuerySchema = z
   .object({
-    page: optionalInt({ min: 1, max: PAGE_MAX }),
-    pageSize: optionalInt({ min: 1, max: ADMIN_PAGE_SIZE_MAX }),
+    page: adminUsersPageNumber.optional(),
+    pageSize: adminUsersPageSize.optional(),
     sortBy: z
       .enum(['lastLogin', 'registrationDate', 'lastProfileUpdate', 'loginCount', 'email', 'name'])
       .optional(),
