@@ -12,10 +12,18 @@ import {
   CardContent,
   CircularProgress,
   Divider,
+  FormControl,
+  IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
   Stack,
   Typography,
 } from '@mui/material';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { adminApi } from '@/api/admin';
+import type { AdminUserSortField, AdminUserSortOrder } from '@/api/admin';
 import { UserOutlineIcon } from '@/constants/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useConfirm } from '@/components/common/ConfirmDialog';
@@ -47,11 +55,22 @@ function formatDate(value: string | null): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
+const ADMIN_USER_SORT_OPTIONS: Array<{ value: AdminUserSortField; label: string }> = [
+  { value: 'lastLogin', label: 'Last login' },
+  { value: 'registrationDate', label: 'Registration date' },
+  { value: 'lastProfileUpdate', label: 'Last profile update' },
+  { value: 'loginCount', label: 'Login count' },
+  { value: 'email', label: 'Email' },
+  { value: 'name', label: 'Name' },
+];
+
 export function AdminUsers() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { confirm } = useConfirm();
   const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState<AdminUserSortField>('email');
+  const [sortOrder, setSortOrder] = useState<AdminUserSortOrder>('asc');
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ image: ImageDto; alt: string } | null>(null);
   const isAdmin = hasRole(user, 'admin');
@@ -62,8 +81,17 @@ export function AdminUsers() {
     isLoading,
     error: queryError,
   } = useQuery({
-    queryKey: ['admin', 'users', page, ADMIN_PAGE_SIZE_DEFAULT],
-    queryFn: () => adminApi.listUsers({ page, pageSize: ADMIN_PAGE_SIZE_DEFAULT }),
+    queryKey: ['admin', 'users', page, ADMIN_PAGE_SIZE_DEFAULT, sortBy, sortOrder],
+    queryFn: () =>
+      adminApi.listUsers({
+        page,
+        pageSize: ADMIN_PAGE_SIZE_DEFAULT,
+        sortBy,
+        sortOrder,
+      }),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
   });
 
   const deleteMutation = useMutation({
@@ -88,6 +116,39 @@ export function AdminUsers() {
       ) : null}
       {isLoading ? <CircularProgress /> : null}
       {queryError ? <Alert severity="error">{getGenericErrorMessage(queryError)}</Alert> : null}
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ my: 2 }}>
+        <FormControl size="small" sx={{ minWidth: 220 }}>
+          <InputLabel id="admin-users-sort-label">Sort by</InputLabel>
+          <Select
+            labelId="admin-users-sort-label"
+            id="admin-users-sort"
+            value={sortBy}
+            label="Sort by"
+            onChange={(event) => {
+              setSortBy(event.target.value as AdminUserSortField);
+              setPage(1);
+            }}
+          >
+            {ADMIN_USER_SORT_OPTIONS.map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <IconButton
+          aria-label={sortOrder === 'asc' ? 'Sort descending' : 'Sort ascending'}
+          title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+          onClick={() => {
+            setSortOrder((current) => (current === 'asc' ? 'desc' : 'asc'));
+            setPage(1);
+          }}
+          color="primary"
+          sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
+        >
+          {sortOrder === 'asc' ? <ArrowUpwardIcon /> : <ArrowDownwardIcon />}
+        </IconButton>
+      </Stack>
       {data ? (
         <>
           <Box sx={ADMIN_USERS_GRID_SX}>
