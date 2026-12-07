@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   Divider,
   FormControl,
@@ -41,7 +42,7 @@ import { BUTTON_STYLES } from '@/styles/presets/buttons';
 import { hasRole } from '@/constants/roles';
 import { ImageLightbox } from '@/components/images/ImageLightbox';
 import { AppImage } from '@/components/images/AppImage';
-import type { ImageDto } from '@/types';
+import type { ImageDto, UserStatus } from '@/types';
 import {
   ADMIN_PROFILE_AVATAR_LIST_INTERACTIVE_SX,
   ADMIN_PROFILE_AVATAR_READONLY_SX,
@@ -52,6 +53,19 @@ function formatDate(value: string | null): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
+
+function getStatusColor(status: UserStatus): 'success' | 'warning' | 'error' {
+  if (status === 'ACTIVE') return 'success';
+  if (status === 'PENDING_VERIFICATION') return 'warning';
+  return 'error';
+}
+
+const ADMIN_USER_STATUS_OPTIONS: Array<{ value: UserStatus; label: string }> = [
+  { value: 'PENDING_VERIFICATION', label: 'Pending verification' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'SUSPENDED', label: 'Suspended' },
+  { value: 'DEACTIVATED', label: 'Deactivated' },
+];
 
 const ADMIN_USER_SORT_OPTIONS: Array<{ value: AdminUserSortField; label: string }> = [
   { value: 'lastLogin', label: 'Last login' },
@@ -69,6 +83,7 @@ export function AdminUsers() {
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<AdminUserSortField>('email');
   const [sortOrder, setSortOrder] = useState<AdminUserSortOrder>('asc');
+  const [statusFilter, setStatusFilter] = useState<UserStatus | ''>('');
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ image: ImageDto; alt: string } | null>(null);
   const isAdmin = hasRole(user, 'admin');
@@ -79,13 +94,14 @@ export function AdminUsers() {
     isLoading,
     error: queryError,
   } = useQuery({
-    queryKey: ['admin', 'users', page, ADMIN_PAGE_SIZE_DEFAULT, sortBy, sortOrder],
+    queryKey: ['admin', 'users', page, ADMIN_PAGE_SIZE_DEFAULT, sortBy, sortOrder, statusFilter],
     queryFn: () =>
       adminApi.listUsers({
         page,
         pageSize: ADMIN_PAGE_SIZE_DEFAULT,
         sortBy,
         sortOrder,
+        ...(statusFilter ? { status: statusFilter } : {}),
       }),
     staleTime: 0,
     gcTime: 0,
@@ -128,6 +144,26 @@ export function AdminUsers() {
             }}
           >
             {ADMIN_USER_SORT_OPTIONS.map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <FormControl size="small" sx={{ minWidth: 220 }}>
+          <InputLabel id="admin-users-status-label">Filter by status</InputLabel>
+          <Select
+            labelId="admin-users-status-label"
+            id="admin-users-status"
+            value={statusFilter}
+            label="Filter by status"
+            onChange={(event) => {
+              setStatusFilter(event.target.value as UserStatus | '');
+              setPage(1);
+            }}
+          >
+            <MenuItem value="">All statuses</MenuItem>
+            {ADMIN_USER_STATUS_OPTIONS.map((option) => (
               <MenuItem key={option.value} value={option.value}>
                 {option.label}
               </MenuItem>
@@ -189,9 +225,17 @@ export function AdminUsers() {
                         <Typography variant="h6">
                           {u.firstName} {u.lastName}
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {u.role} · {u.status}
-                        </Typography>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                          <Typography variant="body2" color="text.secondary">
+                            {u.role}
+                          </Typography>
+                          <Chip
+                            size="small"
+                            variant="filled"
+                            color={getStatusColor(u.status)}
+                            label={u.status.replaceAll('_', ' ')}
+                          />
+                        </Stack>
                       </Box>
                     </Stack>
                     <Divider />
