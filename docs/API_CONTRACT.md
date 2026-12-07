@@ -2321,7 +2321,7 @@ src/validations/
 | `points/`   | `pointCreateSchema`, `pointUpdateSchema`                                                                                                                                                                |
 | `comments/` | `commentBodySchema`, `commentPageQuerySchema`                                                                                                                                                           |
 | `social/`   | `socialTargetBodySchema`, `socialTargetQuerySchema`, `favoriteBodySchema`, `favoriteQuerySchema`, `reportBodySchema`, `reportTargetQuerySchema`, `reportTargetTypeInput`                                |
-| `admin/`    | `adminUserUpdateSchema`, `failedLogDeleteSchema`, `adminPaginationQuerySchema`, `adminReportIdParams`                                                                                                   |
+| `admin/`    | `adminUserUpdateSchema`, `failedLogDeleteSchema`, `adminPaginationQuerySchema`, `adminUsersQuerySchema`, `adminReportIdParams`                                                                                                   |
 
 Route-parameter schemas (section 18.7) are shared and used across modules: `userIdParams`, `tripIdOnlyParams`, `tripDayParams`, `pointIdParams`, `pointImageParams`, `imageIdParams`, `commentIdParams`, `tripGroupIdParams`, `adminReportIdParams`.
 
@@ -2781,3 +2781,15 @@ Request body:
 The body is strict, requires 1–100 unique positive image IDs, and does not accept client-supplied object paths. The backend resolves every ID through the images table, rechecks the original and thumbnail objects in GCS, and creates only a missing thumbnail using the configured 400×300 WebP recipe. GCS creation uses `ifGenerationMatch: 0`, so concurrent requests cannot overwrite an existing thumbnail.
 
 The response contains a per-image status (`generated`, `already_exists`, `original_missing`, `not_found`, or `failed`) and summary counts. One failed image does not prevent processing the other selected images. The client should refresh the missing-thumbnail list after the operation.
+
+
+### Admin users sorting (Frontend integration)
+
+`GET /admin/users` supports the same strict query contract in the Frontend and Backend:
+
+| Parameter | Allowed values | Default |
+| --- | --- | --- |
+| `sortBy` | `lastLogin`, `registrationDate`, `lastProfileUpdate`, `loginCount`, `email`, `name` | `email` |
+| `sortOrder` | `asc`, `desc` | `asc` |
+
+The Frontend validates the complete users-list query with `adminUsersQuerySchema`, sends the selected sorting values with every list request, and includes both values in the React Query key. Changing the field or direction resets pagination to page 1 and triggers a new request. The users-list query uses `staleTime: 0` and `gcTime: 0` so inactive sort combinations are not retained for reuse from cache.
