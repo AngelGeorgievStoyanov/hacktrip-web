@@ -65,11 +65,13 @@ export const adminUsersQuerySchema = z
       .enum(['lastLogin', 'registrationDate', 'lastProfileUpdate', 'loginCount', 'email', 'name'])
       .optional(),
     sortOrder: z.enum(['asc', 'desc']).optional(),
+    status: z.enum(['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
   })
   .strict()
-  .transform(({ page, pageSize, sortBy, sortOrder }) => ({
+  .transform(({ page, pageSize, sortBy, sortOrder, status }) => ({
     page: page ?? ADMIN_PAGE_DEFAULT,
     pageSize: pageSize ?? ADMIN_PAGE_SIZE_DEFAULT,
     sortBy: sortBy ?? 'email',
     sortOrder: sortOrder ?? 'asc',
+    status,
   }));

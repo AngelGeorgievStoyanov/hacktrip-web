@@ -39,6 +39,7 @@ export type AdminUserSortOrder = 'asc' | 'desc';
 export interface AdminUsersListQuery extends AdminListQuery {
   sortBy?: AdminUserSortField;
   sortOrder?: AdminUserSortOrder;
+  status?: UserStatus;
 }
 
 export interface AdminUserUpdateInput {

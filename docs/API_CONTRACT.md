@@ -1661,7 +1661,8 @@ Admin pagination query (strict, shared by all admin list endpoints):
 
 - Role: `admin` or `manager`.
 - `admin` receives users of all roles (`user`, `manager`, `admin`). `manager` receives only records whose database role is `user`.
-- The role filter is applied in the database before pagination; `pagination.total` and `totalPages` count only records visible to the requesting role.
+- The role and optional status filters are applied in the database before pagination; `pagination.total` and `totalPages` count only matching records.
+- Query (strict): `page?`, `pageSize?`, `sortBy?`, `sortOrder?`, `status?`. `status` may be `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`, or `DEACTIVATED`; when omitted, all statuses are returned.
 - Response `200`: `AdminPage<AuthUserDto>` (ordered by email asc).
 
 ```text
