@@ -2,8 +2,13 @@
 
 import { useEffect, useRef } from 'react';
 import { MAP_CAMERA_ANIMATION } from '@/constants/maps/camera';
-import type { GoogleMapMarker } from '@/components/maps/GoogleMapView';
 import type { MapPosition } from '@/lib/maps';
+
+interface CameraMarker {
+  id: string | number;
+  position: MapPosition;
+  visible?: boolean;
+}
 
 interface CameraState {
   center: MapPosition;
@@ -13,7 +18,7 @@ interface CameraState {
 interface UseGoogleMapCameraOptions {
   map: google.maps.Map | null;
   ready: boolean;
-  markers: GoogleMapMarker[];
+  markers: CameraMarker[];
   fitBounds: boolean;
   fitBoundsTrigger?: string | number;
   focusMarkerId: string | number | null;
@@ -78,7 +83,7 @@ function getDuration(base: number, distanceKm: number, zoomDelta: number): numbe
     distanceKm * MAP_CAMERA_ANIMATION.distanceDurationPerKm,
     MAP_CAMERA_ANIMATION.maxDistanceDuration,
   );
-  const zoomExtra = Math.max(zoomDelta, 0) * MAP_CAMERA_ANIMATION.zoomDurationPerLevel;
+  const zoomExtra = Math.abs(zoomDelta) * MAP_CAMERA_ANIMATION.zoomDurationPerLevel;
   return Math.min(base + distanceExtra + zoomExtra, MAP_CAMERA_ANIMATION.maxDuration);
 }
 
@@ -130,16 +135,16 @@ export function useGoogleMapCamera({
     };
 
     if (fitBounds) {
-      const overview = getFitCamera(
-        markers.filter((marker) => marker.visible !== false).map((marker) => marker.position),
-        map,
-      );
+      const positions = markers
+        .filter((marker) => marker.visible !== false)
+        .map((marker) => marker.position);
+      const overview = getFitCamera(positions, map);
       previousMarkerIdRef.current = null;
       if (overview) {
         if (previousModeRef.current === 'initial') {
           map.moveCamera(overview);
         } else {
-          const distance = getDistanceKm(current.center, overview.center);
+          const distance = Math.max(0, ...positions.map((position) => getDistanceKm(current.center, position)));
           animate(
             current,
             overview,
