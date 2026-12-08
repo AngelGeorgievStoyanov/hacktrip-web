@@ -1,5 +1,7 @@
 export type GoogleMapsLibrary = 'drawing' | 'places' | 'geometry';
 
+export { MAP_CAMERA_ANIMATION } from './camera';
+
 export const GOOGLE_MAPS_LIBRARIES: GoogleMapsLibrary[] = ['places', 'drawing', 'geometry'];
 export const GOOGLE_MAPS_LOADER_ID = 'hacktrip-google-maps';
 export const MAP_CONTAINER_HEIGHT = 400;
