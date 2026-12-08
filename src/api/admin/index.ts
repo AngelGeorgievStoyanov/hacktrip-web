@@ -27,12 +27,7 @@ export interface AdminListQuery {
 }
 
 export type AdminUserSortField =
-  | 'lastLogin'
-  | 'registrationDate'
-  | 'lastProfileUpdate'
-  | 'loginCount'
-  | 'email'
-  | 'name';
+  'lastLogin' | 'registrationDate' | 'lastProfileUpdate' | 'loginCount' | 'email' | 'name';
 
 export type AdminUserSortOrder = 'asc' | 'desc';
 

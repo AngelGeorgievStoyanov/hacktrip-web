@@ -66,8 +66,7 @@ function getDistanceKm(first: MapPosition, second: MapPosition): number {
   const dLng = radians(second.lng - first.lng);
   const lat1 = radians(first.lat);
   const lat2 = radians(second.lat);
-  const a = Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
@@ -110,9 +109,7 @@ function animateCamera(
 
   const frame = (now: number) => {
     const progress = Math.min((now - startedAt) / duration, 1);
-    const eased = progress < 0.5
-      ? 4 * progress ** 3
-      : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+    const eased = progress < 0.5 ? 4 * progress ** 3 : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 
     map.moveCamera(interpolateCamera(from, to, eased));
 
@@ -161,11 +158,7 @@ function showOverview(
     animationRef,
     current,
     overview,
-    getDuration(
-      MAP_CAMERA_ANIMATION.directDuration,
-      distance,
-      current.zoom - overview.zoom,
-    ),
+    getDuration(MAP_CAMERA_ANIMATION.directDuration, distance, current.zoom - overview.zoom),
   );
 }
 
@@ -194,22 +187,19 @@ function animateBetweenPoints(
     animationRef,
     current,
     overviewCamera,
-    getDuration(
-      MAP_CAMERA_ANIMATION.zoomOutDuration,
-      distance,
-      current.zoom - overviewCamera.zoom,
-    ),
-    () => animateCamera(
-      map,
-      animationRef,
-      overviewCamera,
-      targetCamera,
-      getDuration(
-        MAP_CAMERA_ANIMATION.zoomInDuration,
-        distance,
-        targetCamera.zoom - overviewCamera.zoom,
+    getDuration(MAP_CAMERA_ANIMATION.zoomOutDuration, distance, current.zoom - overviewCamera.zoom),
+    () =>
+      animateCamera(
+        map,
+        animationRef,
+        overviewCamera,
+        targetCamera,
+        getDuration(
+          MAP_CAMERA_ANIMATION.zoomInDuration,
+          distance,
+          targetCamera.zoom - overviewCamera.zoom,
+        ),
       ),
-    ),
   );
 }
 
@@ -245,11 +235,7 @@ function focusPoint(
       animationRef,
       current,
       targetCamera,
-      getDuration(
-        MAP_CAMERA_ANIMATION.directDuration,
-        distance,
-        current.zoom - targetCamera.zoom,
-      ),
+      getDuration(MAP_CAMERA_ANIMATION.directDuration, distance, current.zoom - targetCamera.zoom),
     );
   }
 
