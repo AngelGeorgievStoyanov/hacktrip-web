@@ -1,5 +1,7 @@
 export type GoogleMapsLibrary = 'drawing' | 'places' | 'geometry';
 
+export { MAP_CAMERA_ANIMATION } from './camera';
+
 export const GOOGLE_MAPS_LIBRARIES: GoogleMapsLibrary[] = ['places', 'drawing', 'geometry'];
 export const GOOGLE_MAPS_LOADER_ID = 'hacktrip-google-maps';
 export const MAP_CONTAINER_HEIGHT = 400;
@@ -11,6 +13,8 @@ export const MAP_TRIP_HEIGHT = 250;
 export const MAP_TRIP_OPTIONS = {
   zoomControl: true,
   gestureHandling: 'greedy',
+  // Allows the camera tween to use fractional zoom levels for smoother transitions.
+  isFractionalZoomEnabled: true,
 } as const;
 
 export const MAP_DEFAULT_ZOOM = 14;

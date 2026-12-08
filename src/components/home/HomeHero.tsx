@@ -15,8 +15,8 @@ export function HomeHero({ children }: HomeHeroProps) {
   return (
     <WelcomeHeading>
       <Typography component="p" variant="inherit" sx={HOME_HERO_INTRO_SX}>
-        Explore destinations, discover places worth visiting, and find travel inspiration through real
-        photos and experiences. Get ideas for your next trip, then share your own routes and
+        Explore destinations, discover places worth visiting, and find travel inspiration through
+        real photos and experiences. Get ideas for your next trip, then share your own routes and
         discoveries with the HackTrip community.
       </Typography>
       {children}

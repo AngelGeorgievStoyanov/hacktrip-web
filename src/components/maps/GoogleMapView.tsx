@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GoogleMap, InfoWindowF, MarkerF, PolylineF } from '@react-google-maps/api';
 import { Box, CircularProgress } from '@mui/material';
 import { useGoogleMapsLoader } from '@/hooks/useGoogleMapsLoader';
+import { useGoogleMapCamera } from '@/hooks/maps/useGoogleMapCamera';
 import { MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, MAP_TRIP_OPTIONS } from '@/constants/maps';
 import type { MapPosition } from '@/lib/maps';
 import {
@@ -44,8 +45,7 @@ interface GoogleMapViewProps {
   showLoading?: boolean;
 }
 
-/** Shared renderer. Feature-specific components own controls and state; this component
- * owns SDK loading, map layout, markers, paths and map events. */
+/** Shared renderer for Google Maps loading, camera behavior, markers, paths and map events. */
 export function GoogleMapView({
   markers = [],
   path = [],
@@ -69,34 +69,25 @@ export function GoogleMapView({
 }: GoogleMapViewProps) {
   const { isLoaded } = useGoogleMapsLoader();
   const mapRef = useRef<google.maps.Map | null>(null);
-  const centerLat = center.lat;
-  const centerLng = center.lng;
+  const [mapReady, setMapReady] = useState(false);
+
+  useGoogleMapCamera({
+    map: mapRef.current,
+    ready: mapReady,
+    markers,
+    fitBounds,
+    fitBoundsTrigger,
+    focusMarkerId,
+    center,
+    zoom,
+    focusZoom,
+  });
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !fitBounds || markers.length === 0) return;
-    if (markers.length === 1) {
-      map.setCenter(markers[0].position);
-      map.setZoom(zoom);
-      return;
-    }
-    const bounds = new google.maps.LatLngBounds();
-    markers.forEach((marker) => bounds.extend(marker.position));
-    map.fitBounds(bounds);
-  }, [fitBounds, fitBoundsTrigger, markers, zoom]);
-
-  useEffect(() => {
-    if (!mapRef.current || fitBounds) return;
-    mapRef.current.setCenter({ lat: centerLat, lng: centerLng });
-  }, [centerLat, centerLng, fitBounds]);
-
-  useEffect(() => {
-    if (!mapRef.current || focusMarkerId == null) return;
-    const marker = markers.find((item) => item.id === focusMarkerId);
-    if (!marker) return;
-    mapRef.current.panTo(marker.position);
-    mapRef.current.setZoom(focusZoom ?? zoom);
-  }, [focusMarkerId, focusZoom, markers, zoom]);
+    if (!map || !mapReady || fitBounds || focusMarkerId != null) return;
+    map.setCenter(center);
+  }, [center, fitBounds, focusMarkerId, mapReady]);
 
   if (!isLoaded) {
     return showLoading ? (
@@ -118,27 +109,12 @@ export function GoogleMapView({
         options={options}
         onLoad={(map) => {
           mapRef.current = map;
+          setMapReady(true);
           onLoad?.(map);
-          if (fitBounds && markers.length > 0) {
-            if (markers.length === 1) {
-              map.setCenter(markers[0].position);
-              map.setZoom(zoom);
-            } else {
-              const bounds = new google.maps.LatLngBounds();
-              markers.forEach((marker) => bounds.extend(marker.position));
-              map.fitBounds(bounds);
-            }
-          }
-          if (focusMarkerId != null) {
-            const marker = markers.find((item) => item.id === focusMarkerId);
-            if (marker) {
-              map.panTo(marker.position);
-              map.setZoom(focusZoom ?? zoom);
-            }
-          }
         }}
         onUnmount={() => {
           mapRef.current = null;
+          setMapReady(false);
           onUnmount?.();
         }}
         onClick={(event) => {

@@ -130,7 +130,12 @@ export function AdminUsers() {
       ) : null}
       {isLoading ? <CircularProgress /> : null}
       {queryError ? <Alert severity="error">{getGenericErrorMessage(queryError)}</Alert> : null}
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ my: 2 }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1.5}
+        alignItems={{ xs: 'stretch', sm: 'center' }}
+        sx={{ my: 2 }}
+      >
         <FormControl size="small" sx={{ minWidth: 220 }}>
           <InputLabel id="admin-users-sort-label">Sort by</InputLabel>
           <Select
