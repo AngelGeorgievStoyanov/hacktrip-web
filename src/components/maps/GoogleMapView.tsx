@@ -87,7 +87,7 @@ export function GoogleMapView({
     const map = mapRef.current;
     if (!map || !mapReady || fitBounds || focusMarkerId != null) return;
     map.setCenter(center);
-  }, [center.lat, center.lng, fitBounds, focusMarkerId, mapReady]);
+  }, [center, fitBounds, focusMarkerId, mapReady]);
 
   if (!isLoaded) {
     return showLoading ? (
