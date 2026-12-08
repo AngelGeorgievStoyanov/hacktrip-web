@@ -78,6 +78,32 @@ function getPairFitZoom(
   return Math.max(0, Math.min(zoomForWidth, zoomForHeight));
 }
 
+function getDistanceKm(first: MapPosition, second: MapPosition): number {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDelta = toRadians(second.lat - first.lat);
+  const longitudeDelta = toRadians(second.lng - first.lng);
+  const firstLatitude = toRadians(first.lat);
+  const secondLatitude = toRadians(second.lat);
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(firstLatitude) * Math.cos(secondLatitude) * Math.sin(longitudeDelta / 2) ** 2;
+
+  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+/** Keep nearby transitions unchanged and progressively lengthen long-distance moves. */
+function getDistanceBasedDuration(
+  baseDuration: number,
+  distanceKm: number,
+  zoomDelta: number,
+): number {
+  const distanceFactor = Math.min(Math.max((distanceKm - 100) / 2500, 0), 2);
+  const zoomFactor = Math.max(zoomDelta - 3, 0) * 0.12;
+  const multiplier = 1 + Math.min(distanceFactor * 0.9 + zoomFactor, 1.1);
+
+  return Math.min(Math.round(baseDuration * multiplier), 3200);
+}
+
 function interpolatePosition(
   from: MapPosition,
   to: MapPosition,
@@ -207,16 +233,27 @@ export function GoogleMapView({
       const fitZoom = getPairFitZoom(previousMarker.position, targetMarker.position, map);
       // Always create a visible zoom-out phase, even when both points already fit on screen.
       const overviewZoom = Math.max(0, Math.min(currentZoom - 1.5, fitZoom));
+      const distanceKm = getDistanceKm(previousMarker.position, targetMarker.position);
+      const zoomOutDuration = getDistanceBasedDuration(
+        CAMERA_ZOOM_OUT_DURATION,
+        distanceKm,
+        currentZoom - overviewZoom,
+      );
+      const zoomInDuration = getDistanceBasedDuration(
+        CAMERA_ZOOM_IN_DURATION,
+        distanceKm,
+        targetZoom - overviewZoom,
+      );
 
       animateCamera(
         { center: currentCenter, zoom: currentZoom },
         { center: overviewCenter, zoom: overviewZoom },
-        CAMERA_ZOOM_OUT_DURATION,
+        zoomOutDuration,
         () => {
           animateCamera(
             { center: overviewCenter, zoom: overviewZoom },
             { center: targetMarker.position, zoom: targetZoom },
-            CAMERA_ZOOM_IN_DURATION,
+            zoomInDuration,
           );
         },
       );
