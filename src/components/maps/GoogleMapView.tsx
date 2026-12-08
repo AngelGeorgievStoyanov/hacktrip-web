@@ -13,9 +13,9 @@ import {
   GOOGLE_MAP_LOADING_INDICATOR_SIZE,
 } from '@/styles/presets/map-controls';
 
-const CAMERA_ZOOM_OUT_DURATION = 700;
-const CAMERA_ZOOM_IN_DURATION = 900;
-const CAMERA_DIRECT_DURATION = 900;
+const CAMERA_ZOOM_OUT_DURATION = 1200;
+const CAMERA_ZOOM_IN_DURATION = 1500;
+const CAMERA_DIRECT_DURATION = 1400;
 const CAMERA_BOUNDS_PADDING = 56;
 
 export interface GoogleMapMarker {
@@ -175,7 +175,12 @@ export function GoogleMapView({
         if (cancelled) return;
 
         const linearProgress = Math.min((now - startedAt) / duration, 1);
-        const easedProgress = 1 - Math.pow(1 - linearProgress, 3);
+        // Ease-in-out cubic: gradual acceleration and deceleration, avoiding the
+        // abrupt initial movement of the previous ease-out-only curve.
+        const easedProgress =
+          linearProgress < 0.5
+            ? 4 * linearProgress * linearProgress * linearProgress
+            : 1 - Math.pow(-2 * linearProgress + 2, 3) / 2;
 
         map.moveCamera({
           center: interpolatePosition(from.center, to.center, easedProgress),
