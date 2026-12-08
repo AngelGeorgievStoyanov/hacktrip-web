@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 import { MAP_CAMERA_ANIMATION } from '@/constants/maps/camera';
 import type { MapPosition } from '@/lib/maps';
 
@@ -14,6 +14,11 @@ interface CameraState {
   center: MapPosition;
   zoom: number;
 }
+
+type CameraMode = 'initial' | 'overview' | 'point';
+type AnimationRef = MutableRefObject<number | null>;
+type ModeRef = MutableRefObject<CameraMode>;
+type MarkerIdRef = MutableRefObject<string | number | null>;
 
 interface UseGoogleMapCameraOptions {
   map: google.maps.Map | null;
@@ -87,6 +92,168 @@ function getDuration(base: number, distanceKm: number, zoomDelta: number): numbe
   return Math.min(base + distanceExtra + zoomExtra, MAP_CAMERA_ANIMATION.maxDuration);
 }
 
+function cancelCameraAnimation(animationRef: AnimationRef): void {
+  if (animationRef.current === null) return;
+  cancelAnimationFrame(animationRef.current);
+  animationRef.current = null;
+}
+
+function animateCamera(
+  map: google.maps.Map,
+  animationRef: AnimationRef,
+  from: CameraState,
+  to: CameraState,
+  duration: number,
+  onComplete?: () => void,
+): void {
+  const startedAt = performance.now();
+
+  const frame = (now: number) => {
+    const progress = Math.min((now - startedAt) / duration, 1);
+    const eased = progress < 0.5
+      ? 4 * progress ** 3
+      : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+    map.moveCamera(interpolateCamera(from, to, eased));
+
+    if (progress < 1) {
+      animationRef.current = requestAnimationFrame(frame);
+      return;
+    }
+
+    animationRef.current = null;
+    onComplete?.();
+  };
+
+  animationRef.current = requestAnimationFrame(frame);
+}
+
+function showOverview(
+  map: google.maps.Map,
+  markers: CameraMarker[],
+  current: CameraState,
+  modeRef: ModeRef,
+  markerIdRef: MarkerIdRef,
+  animationRef: AnimationRef,
+): void {
+  const positions = markers
+    .filter((marker) => marker.visible !== false)
+    .map((marker) => marker.position);
+  const overview = getFitCamera(positions, map);
+
+  markerIdRef.current = null;
+  modeRef.current = 'overview';
+  if (!overview) return;
+
+  if (modeRef.current === 'initial') {
+    map.moveCamera(overview);
+    return;
+  }
+
+  const distance = Math.max(
+    0,
+    ...positions.map((position) => getDistanceKm(current.center, position)),
+  );
+
+  animateCamera(
+    map,
+    animationRef,
+    current,
+    overview,
+    getDuration(
+      MAP_CAMERA_ANIMATION.directDuration,
+      distance,
+      current.zoom - overview.zoom,
+    ),
+  );
+}
+
+function focusPoint(
+  map: google.maps.Map,
+  markers: CameraMarker[],
+  targetId: string | number,
+  current: CameraState,
+  targetZoom: number,
+  modeRef: ModeRef,
+  markerIdRef: MarkerIdRef,
+  animationRef: AnimationRef,
+): void {
+  const target = markers.find((marker) => marker.id === targetId);
+  if (!target) return;
+
+  const targetCamera = { center: target.position, zoom: targetZoom };
+  const previousMarker = markers.find((marker) => marker.id === markerIdRef.current);
+
+  if (modeRef.current === 'point' && previousMarker && previousMarker.id !== target.id) {
+    animateBetweenPoints(map, previousMarker.position, target.position, current, targetCamera, animationRef);
+  } else {
+    const distance = getDistanceKm(current.center, target.position);
+    animateCamera(
+      map,
+      animationRef,
+      current,
+      targetCamera,
+      getDuration(
+        MAP_CAMERA_ANIMATION.directDuration,
+        distance,
+        current.zoom - targetCamera.zoom,
+      ),
+    );
+  }
+
+  modeRef.current = 'point';
+  markerIdRef.current = target.id;
+}
+
+function animateBetweenPoints(
+  map: google.maps.Map,
+  from: MapPosition,
+  to: MapPosition,
+  current: CameraState,
+  targetCamera: CameraState,
+  animationRef: AnimationRef,
+): void {
+  const overview = getFitCamera([from, to], map);
+  if (!overview) return;
+
+  const overviewCamera = {
+    center: overview.center,
+    zoom: Math.max(
+      0,
+      Math.min(current.zoom - MAP_CAMERA_ANIMATION.transitionZoomOut, overview.zoom),
+    ),
+  };
+  const distance = getDistanceKm(from, to);
+
+  animateCamera(
+    map,
+    animationRef,
+    current,
+    overviewCamera,
+    getDuration(
+      MAP_CAMERA_ANIMATION.zoomOutDuration,
+      distance,
+      current.zoom - overviewCamera.zoom,
+    ),
+    () => animateCamera(
+      map,
+      animationRef,
+      overviewCamera,
+      targetCamera,
+      getDuration(
+        MAP_CAMERA_ANIMATION.zoomInDuration,
+        distance,
+        targetCamera.zoom - overviewCamera.zoom,
+      ),
+    ),
+  );
+}
+
+function resetCameraMode(modeRef: ModeRef, markerIdRef: MarkerIdRef): void {
+  modeRef.current = 'initial';
+  markerIdRef.current = null;
+}
+
 export function useGoogleMapCamera({
   map,
   ready,
@@ -98,105 +265,37 @@ export function useGoogleMapCamera({
   zoom,
   focusZoom,
 }: UseGoogleMapCameraOptions): void {
-  const previousModeRef = useRef<'initial' | 'overview' | 'point'>('initial');
+  const previousModeRef = useRef<CameraMode>('initial');
   const previousMarkerIdRef = useRef<string | number | null>(null);
   const animationRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!map || !ready) return;
-    if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+
+    cancelCameraAnimation(animationRef);
 
     const current: CameraState = {
       center: map.getCenter()?.toJSON() ?? center,
       zoom: map.getZoom() ?? zoom,
     };
 
-    const animate = (
-      from: CameraState,
-      to: CameraState,
-      duration: number,
-      onComplete?: () => void,
-    ) => {
-      const startedAt = performance.now();
-      const frame = (now: number) => {
-        const progress = Math.min((now - startedAt) / duration, 1);
-        const eased = progress < 0.5
-          ? 4 * progress ** 3
-          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
-        map.moveCamera(interpolateCamera(from, to, eased));
-        if (progress < 1) {
-          animationRef.current = requestAnimationFrame(frame);
-        } else {
-          animationRef.current = null;
-          onComplete?.();
-        }
-      };
-      animationRef.current = requestAnimationFrame(frame);
-    };
-
     if (fitBounds) {
-      const positions = markers
-        .filter((marker) => marker.visible !== false)
-        .map((marker) => marker.position);
-      const overview = getFitCamera(positions, map);
-      previousMarkerIdRef.current = null;
-      if (overview) {
-        if (previousModeRef.current === 'initial') {
-          map.moveCamera(overview);
-        } else {
-          const distance = Math.max(0, ...positions.map((position) => getDistanceKm(current.center, position)));
-          animate(
-            current,
-            overview,
-            getDuration(MAP_CAMERA_ANIMATION.directDuration, distance, current.zoom - overview.zoom),
-          );
-        }
-      }
-      previousModeRef.current = 'overview';
+      showOverview(map, markers, current, previousModeRef, previousMarkerIdRef, animationRef);
     } else if (focusMarkerId != null) {
-      const target = markers.find((marker) => marker.id === focusMarkerId);
-      if (target) {
-        const targetCamera = { center: target.position, zoom: focusZoom ?? zoom };
-        const previousMarker = markers.find((marker) => marker.id === previousMarkerIdRef.current);
-
-        if (previousModeRef.current === 'point' && previousMarker && previousMarker.id !== target.id) {
-          const overview = getFitCamera([previousMarker.position, target.position], map);
-          if (overview) {
-            const overviewCamera = {
-              center: overview.center,
-              zoom: Math.max(0, Math.min(current.zoom - MAP_CAMERA_ANIMATION.transitionZoomOut, overview.zoom)),
-            };
-            const distance = getDistanceKm(previousMarker.position, target.position);
-            animate(
-              current,
-              overviewCamera,
-              getDuration(MAP_CAMERA_ANIMATION.zoomOutDuration, distance, current.zoom - overviewCamera.zoom),
-              () => animate(
-                overviewCamera,
-                targetCamera,
-                getDuration(MAP_CAMERA_ANIMATION.zoomInDuration, distance, targetCamera.zoom - overviewCamera.zoom),
-              ),
-            );
-          }
-        } else {
-          const distance = getDistanceKm(current.center, target.position);
-          animate(
-            current,
-            targetCamera,
-            getDuration(MAP_CAMERA_ANIMATION.directDuration, distance, current.zoom - targetCamera.zoom),
-          );
-        }
-
-        previousModeRef.current = 'point';
-        previousMarkerIdRef.current = target.id;
-      }
+      focusPoint(
+        map,
+        markers,
+        focusMarkerId,
+        current,
+        focusZoom ?? zoom,
+        previousModeRef,
+        previousMarkerIdRef,
+        animationRef,
+      );
     } else {
-      previousModeRef.current = 'initial';
-      previousMarkerIdRef.current = null;
+      resetCameraMode(previousModeRef, previousMarkerIdRef);
     }
 
-    return () => {
-      if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
-    };
+    return () => cancelCameraAnimation(animationRef);
   }, [center, fitBounds, fitBoundsTrigger, focusMarkerId, focusZoom, map, markers, ready, zoom]);
 }
