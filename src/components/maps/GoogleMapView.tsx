@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GoogleMap, InfoWindowF, MarkerF, PolylineF } from '@react-google-maps/api';
 import { Box, CircularProgress } from '@mui/material';
 import { useGoogleMapsLoader } from '@/hooks/useGoogleMapsLoader';
@@ -82,6 +82,12 @@ export function GoogleMapView({
     zoom,
     focusZoom,
   });
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || fitBounds || focusMarkerId != null) return;
+    map.setCenter(center);
+  }, [center.lat, center.lng, fitBounds, focusMarkerId, mapReady]);
 
   if (!isLoaded) {
     return showLoading ? (
