@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import CustomFileUploadButton from '@/components/CustomFileUploadButton';
 import { ACCEPTED_IMAGE_MIME_TYPES, PROFILE_IMAGE_MAX_FILES } from '@/constants/images';
 import { validateImageFile } from '@/lib/images/validate';
@@ -8,6 +9,7 @@ import { Box, CircularProgress, Dialog, IconButton, Tooltip } from '@mui/materia
 import { AppImage } from '@/components/images/AppImage';
 import { CloseIcon } from '@/constants/icons';
 import { authApi } from '@/api/auth';
+import { useAuth } from '@/hooks/useAuth';
 import { useConfirm } from '@/components/common/ConfirmDialog';
 import { useNotification } from '@/components/common/NotificationProvider';
 import { getGenericErrorMessage } from '@/lib/errors';
@@ -35,6 +37,8 @@ const ACCEPT_TYPES = (ACCEPTED_IMAGE_MIME_TYPES as readonly string[]).join(',');
 export function ProfileImage({ refreshToken = 0 }: { refreshToken?: number }) {
   const { confirm } = useConfirm();
   const notification = useNotification();
+  const queryClient = useQueryClient();
+  const { viewerCacheKey } = useAuth();
   const [image, setImage] = useState<ImageDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
@@ -67,6 +71,7 @@ export function ProfileImage({ refreshToken = 0 }: { refreshToken?: number }) {
     try {
       await authApi.deleteProfileImage();
       setImage(null);
+      queryClient.setQueryData<ImageDto | null>(['auth', 'profile-image', viewerCacheKey], null);
       setFullscreen(false);
       notification.success('Profile image deleted.');
     } catch (error) {
