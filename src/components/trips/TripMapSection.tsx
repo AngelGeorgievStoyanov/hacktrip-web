@@ -100,10 +100,10 @@ export function TripMapSection({
           return;
         }
 
-        let fallbackTimer: ReturnType<typeof setTimeout>;
+        let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
         const finish = () => {
           document.removeEventListener('scrollend', finish);
-          window.clearTimeout(fallbackTimer);
+          if (fallbackTimer) window.clearTimeout(fallbackTimer);
           resolve();
         };
 
