@@ -104,7 +104,7 @@ export function Header() {
         <Button component={Link} href="/profile" color="inherit" sx={BUTTON_STYLES.navigation}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Avatar
-              src={profileImage?.thumbnailUrl || profileImage?.url || undefined}
+              src={profileImage?.url || undefined}
               alt={displayName ? `${displayName} profile image` : 'Profile image'}
               sx={{ width: 34, height: 34, fontSize: '0.8rem' }}
             >
