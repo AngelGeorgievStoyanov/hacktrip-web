@@ -78,23 +78,62 @@ export function TripMapSection({
     [points, onPointChange],
   );
 
+  const scrollToStepper = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        const stepper = stepperRef.current;
+        if (!stepper) {
+          resolve();
+          return;
+        }
+
+        // The sticky header includes both day navigation and social actions.
+        // Keep the point details mounted until this scroll finishes, so the page
+        // does not lose its height halfway through the smooth scroll.
+        const stickyHeader = document.querySelector('[data-trip-sticky-header="true"]');
+        const stickyBottom =
+          stickyHeader instanceof HTMLElement ? stickyHeader.getBoundingClientRect().bottom : 0;
+        const expectedTop = Math.round(stickyBottom + 10);
+        const actualTop = Math.round(stepper.getBoundingClientRect().top);
+        if (Math.abs(actualTop - expectedTop) <= 2) {
+          resolve();
+          return;
+        }
+
+        let fallbackTimer: ReturnType<typeof setTimeout>;
+        const finish = () => {
+          document.removeEventListener('scrollend', finish);
+          window.clearTimeout(fallbackTimer);
+          resolve();
+        };
+
+        document.addEventListener('scrollend', finish, { once: true });
+        fallbackTimer = window.setTimeout(finish, 900);
+        const targetY = window.scrollY + actualTop - expectedTop;
+        window.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
+      }),
+    [],
+  );
+
+  const handlePointChange = useCallback(
+    (index: number) => {
+      // On mobile, scroll back while the selected point still occupies its
+      // space. Only then switch to overview and let the point details unmount.
+      if (index === -1 && selectedPointIndex >= 0 && isSmallScreen) {
+        void scrollToStepper().then(() => onPointChange(index));
+        return;
+      }
+      onPointChange(index);
+    },
+    [isSmallScreen, onPointChange, scrollToStepper, selectedPointIndex],
+  );
+
   useEffect(() => {
     const previous = previousPointIndex.current;
     previousPointIndex.current = selectedPointIndex;
-    if (previous === selectedPointIndex || !isSmallScreen) return;
-    const stepper = stepperRef.current;
-    if (!stepper) return;
-    // The sticky header includes both day navigation and social actions.
-    // Measure its visible bottom edge so the stepper is never scrolled underneath it.
-    const stickyHeader = document.querySelector('[data-trip-sticky-header="true"]');
-    const stickyBottom =
-      stickyHeader instanceof HTMLElement ? stickyHeader.getBoundingClientRect().bottom : 0;
-    const expectedTop = Math.round(stickyBottom + 10);
-    const actualTop = Math.round(stepper.getBoundingClientRect().top);
-    if (Math.abs(actualTop - expectedTop) <= 2) return;
-    const targetY = window.scrollY + actualTop - expectedTop;
-    window.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
-  }, [isSmallScreen, selectedPointIndex]);
+    if (previous === selectedPointIndex || !isSmallScreen || selectedPointIndex < 0) return;
+    void scrollToStepper();
+  }, [isSmallScreen, scrollToStepper, selectedPointIndex]);
 
   return (
     <Card sx={TRIP_MAP_SECTION_CARD_SX}>
@@ -110,7 +149,7 @@ export function TripMapSection({
             <Button
               size="small"
               onClick={() =>
-                onPointChange(navigablePointIndexes[isOverview ? 0 : currentNavigableIndex + 1])
+                handlePointChange(navigablePointIndexes[isOverview ? 0 : currentNavigableIndex + 1])
               }
               disabled={!hasNext}
             >
@@ -126,7 +165,7 @@ export function TripMapSection({
             <Button
               size="small"
               onClick={() =>
-                onPointChange(
+                handlePointChange(
                   currentNavigableIndex <= 0
                     ? -1
                     : navigablePointIndexes[currentNavigableIndex - 1],
