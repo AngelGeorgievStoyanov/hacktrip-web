@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { Fragment, useState, type KeyboardEvent } from 'react';
 import {
   AppBar,
+  Avatar,
   Box,
   Button,
   Divider,
   Drawer,
   IconButton,
   Toolbar,
-  Typography,
   useMediaQuery,
 } from '@mui/material';
 import { useAuth } from '@/hooks/useAuth';
@@ -18,8 +18,8 @@ import { isModeratorUser } from '@/constants/roles';
 import { BREAKPOINTS, maxWidthQuery } from '@/constants/ui';
 import {
   HEADER_ROOT_SX,
-  HEADER_WELCOME_SX,
-  HEADER_WELCOME_BUTTON_SX,
+  HEADER_PROFILE_SX,
+  HEADER_PROFILE_BUTTON_SX,
   HEADER_MENU_ICON_SX,
   HEADER_DRAWER_PAPER_SX,
   HEADER_DRAWER_NAV_SX,
@@ -81,14 +81,36 @@ export function Header() {
     await logout();
   }
 
-  function renderWelcome() {
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  const displayName = fullName || user?.email || '';
+  const initials =
+    [user?.firstName, user?.lastName]
+      .filter(Boolean)
+      .map((part) => part.charAt(0))
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() ||
+    user?.email?.charAt(0).toUpperCase() ||
+    '?';
+
+  function renderProfileLink() {
     return (
-      <Typography variant="h6" component="div" sx={HEADER_WELCOME_SX}>
-        <Button component={Link} href="/profile" color="inherit" sx={[BUTTON_STYLES.navigation, HEADER_WELCOME_BUTTON_SX]}>
-          Welcome{'   '}
-          {user?.email}
+      <Box sx={HEADER_PROFILE_SX}>
+        <Button
+          component={Link}
+          href="/profile"
+          color="inherit"
+          aria-label="Open profile"
+          sx={[BUTTON_STYLES.navigation, HEADER_PROFILE_BUTTON_SX]}
+        >
+          <Avatar sx={{ width: 36, height: 36, flexShrink: 0, fontSize: '0.875rem', fontWeight: 600 }}>
+            {initials}
+          </Avatar>
+          <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }}>
+            {displayName}
+          </Box>
         </Button>
-      </Typography>
+      </Box>
     );
   }
 
@@ -171,7 +193,7 @@ export function Header() {
         <Toolbar sx={HEADER_TOOLBAR_SX}>
           {isAuthenticated ? (
             <>
-              {renderWelcome()}
+              {renderProfileLink()}
               {useDrawerNav ? renderDrawer() : renderNavButtons()}
             </>
           ) : (
