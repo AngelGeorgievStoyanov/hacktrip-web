@@ -9,6 +9,7 @@ import { Box, CircularProgress, Dialog, IconButton, Tooltip } from '@mui/materia
 import { AppImage } from '@/components/images/AppImage';
 import { CloseIcon } from '@/constants/icons';
 import { authApi } from '@/api/auth';
+import { useAuth } from '@/hooks/useAuth';
 import { useConfirm } from '@/components/common/ConfirmDialog';
 import { useNotification } from '@/components/common/NotificationProvider';
 import { getGenericErrorMessage } from '@/lib/errors';
@@ -37,6 +38,7 @@ export function ProfileImage({ refreshToken = 0 }: { refreshToken?: number }) {
   const { confirm } = useConfirm();
   const notification = useNotification();
   const queryClient = useQueryClient();
+  const { viewerCacheKey } = useAuth();
   const [image, setImage] = useState<ImageDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
@@ -69,7 +71,7 @@ export function ProfileImage({ refreshToken = 0 }: { refreshToken?: number }) {
     try {
       await authApi.deleteProfileImage();
       setImage(null);
-      queryClient.setQueryData<ImageDto | null>(['auth', 'profile-image'], null);
+      queryClient.setQueryData<ImageDto | null>(['auth', 'profile-image', viewerCacheKey], null);
       setFullscreen(false);
       notification.success('Profile image deleted.');
     } catch (error) {
