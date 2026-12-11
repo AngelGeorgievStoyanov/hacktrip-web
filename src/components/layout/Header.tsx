@@ -41,13 +41,13 @@ interface NavLink {
  * `useAuth()` is the single source of frontend auth state.
  */
 export function Header() {
-  const { status, user, logout } = useAuth();
+  const { status, user, logout, viewerCacheKey } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const useDrawerNav = useMediaQuery(maxWidthQuery(BREAKPOINTS.desktopNav));
   const isAuthenticated = status === 'authenticated';
   const isModerator = isModeratorUser(user);
   const { data: profileImage } = useQuery({
-    queryKey: ['auth', 'profile-image'],
+    queryKey: ['auth', 'profile-image', viewerCacheKey],
     queryFn: authApi.getProfileImage,
     enabled: isAuthenticated,
     staleTime: 5 * 60 * 1000,
