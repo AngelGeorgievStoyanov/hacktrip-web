@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { Box, Button, CircularProgress, TextField, Typography } from '@mui/material';
@@ -24,9 +25,10 @@ import {
 import { UI_SIZES } from '@/constants/ui/sizes';
 
 export function ProfileForm() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, viewerCacheKey } = useAuth();
   const router = useRouter();
   const notification = useNotification();
+  const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [passwordExpanded, setPasswordExpanded] = useState(false);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -49,7 +51,8 @@ export function ProfileForm() {
     setSubmitting(true);
     try {
       if (selectedImage) {
-        await authApi.uploadProfileImage(selectedImage);
+        const uploadedImage = await authApi.uploadProfileImage(selectedImage);
+        queryClient.setQueryData(['auth', 'profile-image', viewerCacheKey], uploadedImage);
         setSelectedImage(null);
         setProfileImageRefreshToken((current) => current + 1);
       }
