@@ -19,6 +19,7 @@ import { BREAKPOINTS, maxWidthQuery } from '@/constants/ui';
 import {
   HEADER_ROOT_SX,
   HEADER_WELCOME_SX,
+  HEADER_WELCOME_BUTTON_SX,
   HEADER_MENU_ICON_SX,
   HEADER_DRAWER_PAPER_SX,
   HEADER_DRAWER_NAV_SX,
@@ -83,7 +84,7 @@ export function Header() {
   function renderWelcome() {
     return (
       <Typography variant="h6" component="div" sx={HEADER_WELCOME_SX}>
-        <Button component={Link} href="/profile" color="inherit" sx={BUTTON_STYLES.navigation}>
+        <Button component={Link} href="/profile" color="inherit" sx={[BUTTON_STYLES.navigation, HEADER_WELCOME_BUTTON_SX]}>
           Welcome{'   '}
           {user?.email}
         </Button>
@@ -119,7 +120,7 @@ export function Header() {
           color="inherit"
           aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
           onClick={() => setDrawerOpen((open) => !open)}
-          sx={HEADER_MENU_ICON_SX}
+          sx={[HEADER_MENU_ICON_SX, { flexShrink: 0, ml: 'auto' }]}
         >
           {drawerOpen ? <CloseIcon fontSize="inherit" /> : <MenuIcon fontSize="inherit" />}
         </IconButton>
