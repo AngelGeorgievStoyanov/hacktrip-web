@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useState, type KeyboardEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   AppBar,
   Avatar,
@@ -14,6 +15,7 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { useAuth } from '@/hooks/useAuth';
+import { authApi } from '@/api/auth';
 import { isModeratorUser } from '@/constants/roles';
 import { BREAKPOINTS, maxWidthQuery } from '@/constants/ui';
 import {
@@ -39,11 +41,17 @@ interface NavLink {
  * `useAuth()` is the single source of frontend auth state.
  */
 export function Header() {
-  const { status, user, logout } = useAuth();
+  const { status, user, logout, viewerCacheKey } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const useDrawerNav = useMediaQuery(maxWidthQuery(BREAKPOINTS.desktopNav));
   const isAuthenticated = status === 'authenticated';
   const isModerator = isModeratorUser(user);
+  const { data: profileImage } = useQuery({
+    queryKey: ['auth', 'profile-image', viewerCacheKey],
+    queryFn: authApi.getProfileImage,
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+  });
 
   const links: NavLink[] = isAuthenticated
     ? [
@@ -103,7 +111,11 @@ export function Header() {
           aria-label="Open profile"
           sx={[BUTTON_STYLES.navigation, HEADER_PROFILE_BUTTON_SX]}
         >
-          <Avatar sx={{ width: 36, height: 36, flexShrink: 0, fontSize: '0.875rem', fontWeight: 600 }}>
+          <Avatar
+            src={profileImage?.url || undefined}
+            alt={displayName ? `${displayName} profile image` : 'Profile image'}
+            sx={{ width: 36, height: 36, flexShrink: 0, fontSize: '0.875rem', fontWeight: 600 }}
+          >
             {initials}
           </Avatar>
           <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }}>
