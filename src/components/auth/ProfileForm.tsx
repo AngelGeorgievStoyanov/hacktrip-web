@@ -25,7 +25,7 @@ import {
 import { UI_SIZES } from '@/constants/ui/sizes';
 
 export function ProfileForm() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, viewerCacheKey } = useAuth();
   const router = useRouter();
   const notification = useNotification();
   const queryClient = useQueryClient();
@@ -52,7 +52,7 @@ export function ProfileForm() {
     try {
       if (selectedImage) {
         const uploadedImage = await authApi.uploadProfileImage(selectedImage);
-        queryClient.setQueryData(['auth', 'profile-image'], uploadedImage);
+        queryClient.setQueryData(['auth', 'profile-image', viewerCacheKey], uploadedImage);
         setSelectedImage(null);
         setProfileImageRefreshToken((current) => current + 1);
       }
