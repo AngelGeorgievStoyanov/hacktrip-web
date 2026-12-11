@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { Fragment, useState, type KeyboardEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   AppBar,
+  Avatar,
   Box,
   Button,
   Divider,
@@ -14,6 +16,7 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { useAuth } from '@/hooks/useAuth';
+import { authApi } from '@/api/auth';
 import { isModeratorUser } from '@/constants/roles';
 import { BREAKPOINTS, maxWidthQuery } from '@/constants/ui';
 import {
@@ -43,6 +46,12 @@ export function Header() {
   const useDrawerNav = useMediaQuery(maxWidthQuery(BREAKPOINTS.desktopNav));
   const isAuthenticated = status === 'authenticated';
   const isModerator = isModeratorUser(user);
+  const { data: profileImage } = useQuery({
+    queryKey: ['auth', 'profile-image'],
+    queryFn: authApi.getProfileImage,
+    enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000,
+  });
 
   const links: NavLink[] = isAuthenticated
     ? [
@@ -81,11 +90,28 @@ export function Header() {
   }
 
   function renderWelcome() {
+    const initials =
+      [user?.firstName, user?.lastName]
+        .map((part) => part?.trim().charAt(0) ?? '')
+        .join('')
+        .toUpperCase() ||
+      user?.email?.trim().charAt(0).toUpperCase() ||
+      '?';
+    const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+
     return (
       <Typography variant="h6" component="div" sx={HEADER_WELCOME_SX}>
         <Button component={Link} href="/profile" color="inherit" sx={BUTTON_STYLES.navigation}>
-          Welcome{'   '}
-          {user?.email}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Avatar
+              src={profileImage?.thumbnailUrl || profileImage?.url || undefined}
+              alt={displayName ? `${displayName} profile image` : 'Profile image'}
+              sx={{ width: 34, height: 34, fontSize: '0.8rem' }}
+            >
+              {initials}
+            </Avatar>
+            <Box component="span">Welcome{'   '}{user?.email}</Box>
+          </Box>
         </Button>
       </Typography>
     );
