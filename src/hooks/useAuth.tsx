@@ -47,10 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         probe = await authApi.sessionProbe();
       } catch {
-        if (!cancelled) {
-          setUser(null);
-          setStatus('anonymous');
-        }
+        // A network failure is not proof that the refresh cookie is invalid.
+        // Keep the auth gate loading so an interrupted request cannot log out the user.
         return;
       }
       if (cancelled) {
@@ -70,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (result.status === 'accountError') {
         setUser(null);
         setStatus('accountError');
-      } else {
+      } else if (result.status === 'failed' && !hadTransientRefreshFailure()) {
         setUser(null);
         setStatus('anonymous');
       }
