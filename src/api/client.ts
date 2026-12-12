@@ -167,6 +167,10 @@ export function restoreSession(expectedTokenVersion?: number): Promise<RefreshRe
     return Promise.resolve({ status: 'rejected' });
   }
 
+  if (expectedTokenVersion === undefined && accessToken) {
+    return Promise.resolve({ status: 'ok', token: accessToken });
+  }
+
   if (refreshPromise) {
     return refreshPromise;
   }
