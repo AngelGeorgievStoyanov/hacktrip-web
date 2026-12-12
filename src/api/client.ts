@@ -116,7 +116,7 @@ function refreshSession(): Promise<RefreshResult> {
         }
       }
       return { status: 'transient' as const };
-    });;
+    });
 }
 
 export function restoreSession(): Promise<RefreshResult> {
@@ -150,6 +150,9 @@ apiClient.interceptors.response.use(
       if (result.status === 'ok') {
         original.headers.set(AUTHORIZATION_HEADER, `Bearer ${result.token}`);
         return apiClient(original);
+      }
+      if (result.status === 'transient') {
+        return Promise.reject(new ApiError('Session refresh temporarily unavailable', undefined, 503));
       }
     }
 
