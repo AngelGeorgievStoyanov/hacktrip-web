@@ -74,7 +74,10 @@ apiClient.interceptors.request.use((requestConfig: InternalAxiosRequestConfig) =
 });
 
 export type RefreshResult =
-  { status: 'ok'; token: string } | { status: 'accountError' } | { status: 'failed' };
+  | { status: 'ok'; token: string }
+  | { status: 'accountError' }
+  | { status: 'rejected' }
+  | { status: 'transient' };
 
 const ACCOUNT_STATUS_CODES = [
   API_ERROR_CODES.EMAIL_NOT_VERIFIED,
@@ -108,22 +111,17 @@ function refreshSession(): Promise<RefreshResult> {
         const status = error.response?.status;
         if (status === 401 || status === 403) {
           refreshRefused = true;
-        }
-        if (status === 401) {
           authToken.set(null);
-        } else {
-          accessToken = null;
+          return { status: 'rejected' as const };
         }
-      } else {
-        accessToken = null;
       }
-      return { status: 'failed' as const };
+      return { status: 'transient' as const };
     });
 }
 
 export function restoreSession(): Promise<RefreshResult> {
   if (refreshRefused) {
-    return Promise.resolve({ status: 'failed' });
+    return Promise.resolve({ status: 'rejected' });
   }
   return (
     refreshPromise ??
@@ -152,6 +150,11 @@ apiClient.interceptors.response.use(
       if (result.status === 'ok') {
         original.headers.set(AUTHORIZATION_HEADER, `Bearer ${result.token}`);
         return apiClient(original);
+      }
+      if (result.status === 'transient') {
+        return Promise.reject(
+          new ApiError('Session refresh temporarily unavailable', undefined, 503),
+        );
       }
     }
 
