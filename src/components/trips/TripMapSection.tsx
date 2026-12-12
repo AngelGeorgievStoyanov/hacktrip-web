@@ -81,12 +81,12 @@ export function TripMapSection({
   useEffect(() => {
     const previous = previousPointIndex.current;
     previousPointIndex.current = selectedPointIndex;
-    if (previous === selectedPointIndex || !isSmallScreen) return;
+    if (previous === selectedPointIndex || !isSmallScreen || selectedPointIndex < 0) return;
     const stepper = stepperRef.current;
     if (!stepper) return;
 
-    // Keep the stepper visible below the sticky header during every point transition,
-    // including the return from Point 1 to the overview map.
+    // Only point destinations need Stepper alignment. Returning to the overview
+    // is handled separately by TripDetailsView's downward layout compensation.
     const stickyHeader = document.querySelector('[data-trip-sticky-header="true"]');
     const stickyBottom =
       stickyHeader instanceof HTMLElement ? stickyHeader.getBoundingClientRect().bottom : 0;
