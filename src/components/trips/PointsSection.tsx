@@ -7,6 +7,7 @@ import type { TripPoint } from '@/types';
 interface PointsSectionProps {
   points: TripPoint[];
   selectedPointIndex: number;
+  isHidden: boolean;
   pointCommentTarget: CommentTarget | null;
   togglePointComments: (target: CommentTarget) => void;
 }
@@ -14,6 +15,7 @@ interface PointsSectionProps {
 export function PointsSection({
   points,
   selectedPointIndex,
+  isHidden,
   pointCommentTarget,
   togglePointComments,
 }: PointsSectionProps) {
@@ -22,7 +24,12 @@ export function PointsSection({
   if (!point) return null;
 
   return (
-    <section id="point-section-add" aria-label="Selected trip point">
+    <section
+      id="point-section-add"
+      aria-label="Selected trip point"
+      aria-hidden={isHidden}
+      style={isHidden ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
+    >
       <PointSection
         point={point}
         pointCommentTarget={pointCommentTarget}
