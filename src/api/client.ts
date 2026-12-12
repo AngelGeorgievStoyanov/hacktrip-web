@@ -93,6 +93,14 @@ refreshChannel?.addEventListener('message', (event: MessageEvent<unknown>) => {
     typeof message.token === 'string'
   ) {
     authToken.set(message.token);
+  } else if (
+    typeof message === 'object' &&
+    message !== null &&
+    'type' in message &&
+    message.type === 'refresh-rejected'
+  ) {
+    refreshRefused = true;
+    authToken.set(null);
   }
 });
 
@@ -143,6 +151,7 @@ function refreshSession(): Promise<RefreshResult> {
         if (status === 401 || status === 403) {
           refreshRefused = true;
           authToken.set(null);
+          refreshChannel?.postMessage({ type: 'refresh-rejected' });
           return { status: 'rejected' as const };
         }
       }
