@@ -36,7 +36,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const { data: tripGroup } = useTripGroup(trip);
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
-  const [pointCardCollapseHeight, setPointCardCollapseHeight] = useState<number | null>(null);
+  const [isPointCardCollapsing, setIsPointCardCollapsing] = useState(false);
   const [collapsingPointIndex, setCollapsingPointIndex] = useState<number | null>(null);
   const mapColumnRef = useRef<HTMLDivElement | null>(null);
   const pointInfoRef = useRef<HTMLDivElement | null>(null);
@@ -50,7 +50,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   useEffect(() => {
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
-    setPointCardCollapseHeight(null);
+    setIsPointCardCollapsing(false);
     setCollapsingPointIndex(null);
   }, [initialDayNumber]);
 
@@ -113,28 +113,25 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
       !!mapRect && !!pointRect && pointRect.top >= mapRect.bottom - 1;
 
     if (isReturningFromFirstPoint && isStackedBelowMap && pointCard) {
-      const height = Math.ceil(pointCard.getBoundingClientRect().height);
-      if (height > 0) {
-        setCollapsingPointIndex(selectedPointIndex);
-        setPointCardCollapseHeight(height);
-        setSelectedPointIndex(-1);
-        window.requestAnimationFrame(() => setPointCardCollapseHeight(0));
-        setPointCommentTarget(null);
-        return;
-      }
+      setCollapsingPointIndex(selectedPointIndex);
+      setIsPointCardCollapsing(false);
+      setSelectedPointIndex(-1);
+      window.requestAnimationFrame(() => setIsPointCardCollapsing(true));
+      setPointCommentTarget(null);
+      return;
     }
 
     setSelectedPointIndex(index);
-    setPointCardCollapseHeight(null);
+    setIsPointCardCollapsing(false);
     setCollapsingPointIndex(null);
     setPointCommentTarget(null);
   }
 
   function handlePointCardTransitionEnd(event: TransitionEvent<HTMLDivElement>): void {
-    if (event.target !== event.currentTarget || event.propertyName !== 'height') return;
-    if (pointCardCollapseHeight !== 0) return;
+    if (event.target !== event.currentTarget || event.propertyName !== 'grid-template-rows') return;
+    if (!isPointCardCollapsing) return;
 
-    setPointCardCollapseHeight(null);
+    setIsPointCardCollapsing(false);
     setCollapsingPointIndex(null);
   }
 
@@ -243,23 +240,20 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
             <Box
               ref={pointInfoRef}
               className={
-                pointCardCollapseHeight !== null
-                  ? styles.tripDetailsPointInfoCollapsing
+                isPointCardCollapsing
+                  ? `${styles.tripDetailsPointInfo} ${styles.tripDetailsPointInfoCollapsing}`
                   : styles.tripDetailsPointInfo
-              }
-              style={
-                pointCardCollapseHeight !== null
-                  ? { height: pointCardCollapseHeight, opacity: 0 }
-                  : undefined
               }
               onTransitionEnd={handlePointCardTransitionEnd}
             >
-              <PointsSection
-                points={day.points}
-                selectedPointIndex={collapsingPointIndex ?? selectedPointIndex}
-                pointCommentTarget={pointCommentTarget}
-                togglePointComments={togglePointComments}
-              />
+              <Box className={styles.tripDetailsPointInfoContent}>
+                <PointsSection
+                  points={day.points}
+                  selectedPointIndex={collapsingPointIndex ?? selectedPointIndex}
+                  pointCommentTarget={pointCommentTarget}
+                  togglePointComments={togglePointComments}
+                />
+              </Box>
             </Box>
           ) : null}
         </Box>
