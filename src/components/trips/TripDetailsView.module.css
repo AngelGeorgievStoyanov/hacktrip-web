@@ -32,10 +32,6 @@
 
 .tripDetailsMapRow {
   grid-template-columns: minmax(0, 600px) minmax(0, 500px);
-}
-
-/* The overview return performs its own measured scroll compensation. */
-.tripDetailsMapRow {
   overflow-anchor: none;
 }
 
@@ -63,20 +59,29 @@
   max-width: 100%;
 }
 
-.tripDetailsPointInfo > section {
-  min-width: 0;
+.tripDetailsPointInfo {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  opacity: 1;
+  transition:
+    grid-template-rows 1s ease,
+    opacity 250ms ease;
 }
 
 .tripDetailsPointInfoCollapsing {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  flex: 0 0 auto;
+  grid-template-rows: minmax(0, 0fr);
   overflow: hidden;
-  transition:
-    height 2s ease,
-    opacity 250ms ease;
+  opacity: 0;
+}
+
+.tripDetailsPointInfoContent {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tripDetailsPointInfoContent > section {
+  min-width: 0;
 }
 
 @container (max-width: 1120px) {
