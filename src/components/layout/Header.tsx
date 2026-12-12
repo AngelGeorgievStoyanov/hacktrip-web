@@ -94,12 +94,10 @@ export function Header() {
   const displayName = user?.email?.trim().toLowerCase() || '';
   const initials =
     [user?.firstName, user?.lastName]
-      .filter(Boolean)
-      .map((part) => part.charAt(0))
+      .map((part) => part?.trim().charAt(0) ?? '')
       .join('')
-      .slice(0, 2)
       .toUpperCase() ||
-    user?.email?.charAt(0).toUpperCase() ||
+    user?.email?.trim().charAt(0).toUpperCase() ||
     '?';
 
   function renderProfileLink() {
