@@ -8,7 +8,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { authToken, isAccountStatusError, normalizeApiError, restoreSession } from '../api/client';
+import {
+  authToken,
+  hadTransientRefreshFailure,
+  isAccountStatusError,
+  normalizeApiError,
+  restoreSession,
+} from '../api/client';
 import { authApi, type LoginInput } from '../api/auth';
 import type { ProfileDto } from '../types';
 import { useRouter } from 'next/navigation';
