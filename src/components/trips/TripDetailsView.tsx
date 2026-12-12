@@ -239,7 +239,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
             />
           </Box>
 
-          {day.points.length > 0 ? (
+          {day.points.length > 0 && (selectedPointIndex >= 0 || collapsingPointIndex !== null) ? (
             <Box
               ref={pointInfoRef}
               className={
