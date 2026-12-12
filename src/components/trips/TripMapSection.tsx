@@ -112,7 +112,7 @@ export function TripMapSection({
             <Button
               size="small"
               onClick={() =>
-                handlePointChange(navigablePointIndexes[isOverview ? 0 : currentNavigableIndex + 1])
+                onPointChange(navigablePointIndexes[isOverview ? 0 : currentNavigableIndex + 1])
               }
               disabled={!hasNext}
             >
@@ -128,7 +128,7 @@ export function TripMapSection({
             <Button
               size="small"
               onClick={() =>
-                handlePointChange(
+                onPointChange(
                   currentNavigableIndex <= 0
                     ? -1
                     : navigablePointIndexes[currentNavigableIndex - 1],
