@@ -185,17 +185,18 @@ export function restoreSession(expectedTokenVersion?: number): Promise<RefreshRe
         REFRESH_LOCK_NAME,
         { mode: 'exclusive' },
         async () => {
-        if (refreshRefused) {
-          return { status: 'rejected' };
-        }
+          if (refreshRefused) {
+            return { status: 'rejected' };
+          }
 
-        // Another tab may have refreshed while this tab was waiting for the shared lock.
-        if (tokenVersion > tokenVersionAtRequest && accessToken) {
-          return { status: 'ok', token: accessToken };
-        }
+          // Another tab may have refreshed while this tab was waiting for the shared lock.
+          if (tokenVersion > tokenVersionAtRequest && accessToken) {
+            return { status: 'ok', token: accessToken };
+          }
 
-        return refreshSession();
-      });
+          return refreshSession();
+        },
+      );
     }
 
     return refreshSession();
