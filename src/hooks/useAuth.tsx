@@ -69,6 +69,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setStatus('anonymous');
             return;
           }
+          if (result.status === 'transient') {
+            // Do not immediately retry a rate-limited or temporarily unavailable refresh.
+            return;
+          }
         } catch {
           // A failed request does not prove that the refresh cookie is invalid.
         }
@@ -109,42 +113,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((error) => {
         if (cancelled) return;
-        const code = normalizeApiError(error).code;
-        if (isAccountStatusError(code)) {
+        const apiError = normalizeApiError(error);
+        if (isAccountStatusError(apiError.code)) {
           setStatus('accountError');
-        } else if (![401, 403].includes(normalizeApiError(error).status ?? 0)) {
-          // A timeout, aborted request, or server error must not be interpreted as logout.
+        } else if (apiError.code === 'SESSION_REFRESH_TEMPORARY') {
+          // The interceptor already attempted refresh; do not start another refresh loop.
           setStatus('loading');
-          void (async () => {
-            for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
-              const result = await restoreSession();
-              if (cancelled) return;
-              if (result.status === 'ok') {
-                setToken(result.token);
-                return;
-              }
-              if (result.status === 'accountError') {
-                setStatus('accountError');
-                return;
-              }
-              if (result.status === 'rejected') {
-                authToken.set(null);
-                setToken(null);
-                setUser(null);
-                setStatus('anonymous');
-                return;
-              }
-              if (attempt < 2) {
-                await new Promise((resolve) => window.setTimeout(resolve, 500 * (attempt + 1)));
-              }
-            }
-          })();
-        } else {
+        } else if ([401, 403].includes(apiError.status ?? 0)) {
           authToken.set(null);
           setToken(null);
           setUser(null);
           setViewerSessionVersion((version) => version + 1);
           setStatus('anonymous');
+        } else {
+          // Network and server errors do not prove that the user's session is invalid.
+          setStatus('loading');
         }
       });
 
