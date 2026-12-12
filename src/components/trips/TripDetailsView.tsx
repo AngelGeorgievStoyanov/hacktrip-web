@@ -180,8 +180,8 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
         ) : null}
 
         {/* Second row: map and selected point details. */}
-        <Box className={styles.tripDetailsMapRow}>
-          <Box className={styles.tripDetailsMap}>
+        <Box className={styles.tripDetailsMapRow} data-trip-map-row="true">
+          <Box className={styles.tripDetailsMap} data-trip-map-column="true">
             <TripMapSection
               key={`day-map-${day.id}`}
               points={day.points}

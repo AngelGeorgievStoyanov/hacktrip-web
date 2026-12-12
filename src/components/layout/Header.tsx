@@ -12,7 +12,6 @@ import {
   Drawer,
   IconButton,
   Toolbar,
-  Typography,
   useMediaQuery,
 } from '@mui/material';
 import { useAuth } from '@/hooks/useAuth';
@@ -21,7 +20,10 @@ import { isModeratorUser } from '@/constants/roles';
 import { BREAKPOINTS, maxWidthQuery } from '@/constants/ui';
 import {
   HEADER_ROOT_SX,
-  HEADER_WELCOME_SX,
+  HEADER_PROFILE_SX,
+  HEADER_PROFILE_BUTTON_SX,
+  HEADER_PROFILE_AVATAR_SX,
+  HEADER_PROFILE_NAME_SX,
   HEADER_MENU_ICON_SX,
   HEADER_DRAWER_PAPER_SX,
   HEADER_DRAWER_NAV_SX,
@@ -89,31 +91,37 @@ export function Header() {
     await logout();
   }
 
-  function renderWelcome() {
-    const initials =
-      [user?.firstName, user?.lastName]
-        .map((part) => part?.trim().charAt(0) ?? '')
-        .join('')
-        .toUpperCase() ||
-      user?.email?.trim().charAt(0).toUpperCase() ||
-      '?';
-    const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  const displayName = user?.email?.trim().toLowerCase() || '';
+  const initials =
+    [user?.firstName, user?.lastName]
+      .map((part) => part?.trim().charAt(0) ?? '')
+      .join('')
+      .toUpperCase() ||
+    user?.email?.trim().charAt(0).toUpperCase() ||
+    '?';
 
+  function renderProfileLink() {
     return (
-      <Typography variant="h6" component="div" sx={HEADER_WELCOME_SX}>
-        <Button component={Link} href="/profile" color="inherit" sx={BUTTON_STYLES.navigation}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Avatar
-              src={profileImage?.url || undefined}
-              alt={displayName ? `${displayName} profile image` : 'Profile image'}
-              sx={{ width: 34, height: 34, fontSize: '0.8rem' }}
-            >
-              {initials}
-            </Avatar>
-            <Box component="span">Welcome{'   '}{user?.email}</Box>
+      <Box sx={HEADER_PROFILE_SX}>
+        <Button
+          component={Link}
+          href="/profile"
+          color="inherit"
+          aria-label="Open profile"
+          sx={[BUTTON_STYLES.navigation, HEADER_PROFILE_BUTTON_SX]}
+        >
+          <Avatar
+            src={profileImage?.url || undefined}
+            alt={displayName ? `${displayName} profile image` : 'Profile image'}
+            sx={HEADER_PROFILE_AVATAR_SX}
+          >
+            {initials}
+          </Avatar>
+          <Box component="span" sx={HEADER_PROFILE_NAME_SX}>
+            {displayName}
           </Box>
         </Button>
-      </Typography>
+      </Box>
     );
   }
 
@@ -145,7 +153,7 @@ export function Header() {
           color="inherit"
           aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
           onClick={() => setDrawerOpen((open) => !open)}
-          sx={HEADER_MENU_ICON_SX}
+          sx={[HEADER_MENU_ICON_SX, { flexShrink: 0, ml: 'auto' }]}
         >
           {drawerOpen ? <CloseIcon fontSize="inherit" /> : <MenuIcon fontSize="inherit" />}
         </IconButton>
@@ -196,7 +204,7 @@ export function Header() {
         <Toolbar sx={HEADER_TOOLBAR_SX}>
           {isAuthenticated ? (
             <>
-              {renderWelcome()}
+              {renderProfileLink()}
               {useDrawerNav ? renderDrawer() : renderNavButtons()}
             </>
           ) : (

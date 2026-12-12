@@ -43,37 +43,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     async function initialize(): Promise<void> {
-      let probe: { hasSession: boolean };
-      try {
-        probe = await authApi.sessionProbe();
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-          setStatus('anonymous');
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
+        try {
+          const probe = await authApi.sessionProbe();
+          if (cancelled) return;
+          if (!probe.hasSession) {
+            setUser(null);
+            setStatus('anonymous');
+            return;
+          }
+
+          const result = await restoreSession();
+          if (cancelled) return;
+          if (result.status === 'ok') {
+            setToken(result.token);
+            return;
+          }
+          if (result.status === 'accountError') {
+            setUser(null);
+            setStatus('accountError');
+            return;
+          }
+          if (result.status === 'rejected') {
+            setUser(null);
+            setStatus('anonymous');
+            return;
+          }
+        } catch {
+          // A failed request does not prove that the refresh cookie is invalid.
         }
-        return;
+
+        if (attempt < 2) {
+          await new Promise((resolve) => window.setTimeout(resolve, 500 * (attempt + 1)));
+        }
       }
-      if (cancelled) {
-        return;
-      }
-      if (!probe.hasSession) {
-        setUser(null);
-        setStatus('anonymous');
-        return;
-      }
-      const result = await restoreSession();
-      if (cancelled) {
-        return;
-      }
-      if (result.status === 'ok') {
-        setToken(result.token);
-      } else if (result.status === 'accountError') {
-        setUser(null);
-        setStatus('accountError');
-      } else {
-        setUser(null);
-        setStatus('anonymous');
-      }
+      // Keep the auth gate closed; never turn a network failure into a logout.
     }
     void initialize();
     return () => {
@@ -108,6 +112,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const code = normalizeApiError(error).code;
         if (isAccountStatusError(code)) {
           setStatus('accountError');
+        } else if (![401, 403].includes(normalizeApiError(error).status ?? 0)) {
+          // A timeout, aborted request, or server error must not be interpreted as logout.
+          setStatus('loading');
+          void (async () => {
+            for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
+              const result = await restoreSession();
+              if (cancelled) return;
+              if (result.status === 'ok') {
+                setToken(result.token);
+                return;
+              }
+              if (result.status === 'accountError') {
+                setStatus('accountError');
+                return;
+              }
+              if (result.status === 'rejected') {
+                authToken.set(null);
+                setToken(null);
+                setUser(null);
+                setStatus('anonymous');
+                return;
+              }
+              if (attempt < 2) {
+                await new Promise((resolve) => window.setTimeout(resolve, 500 * (attempt + 1)));
+              }
+            }
+          })();
         } else {
           authToken.set(null);
           setToken(null);
