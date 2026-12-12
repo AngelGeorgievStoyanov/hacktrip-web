@@ -32,6 +32,7 @@
 
 .tripDetailsMapRow {
   grid-template-columns: minmax(0, 600px) minmax(0, 500px);
+  overflow-anchor: none;
 }
 
 .tripDetailsInfo,
@@ -58,7 +59,28 @@
   max-width: 100%;
 }
 
-.tripDetailsPointInfo > section {
+.tripDetailsPointInfo {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  opacity: 1;
+  transition:
+    grid-template-rows 1s ease,
+    opacity 250ms ease;
+}
+
+.tripDetailsPointInfoCollapsing {
+  grid-template-rows: minmax(0, 0fr);
+  overflow: hidden;
+  opacity: 0;
+}
+
+.tripDetailsPointInfoContent {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tripDetailsPointInfoContent > section {
   min-width: 0;
 }
 

@@ -78,98 +78,25 @@ export function TripMapSection({
     [points, onPointChange],
   );
 
-  const scrollToStepper = useCallback(
-    (willCollapsePointDetails = false) =>
-      new Promise<void>((resolve) => {
-        const stepper = stepperRef.current;
-        if (!stepper) {
-          resolve();
-          return;
-        }
-
-        // The sticky header includes both day navigation and social actions.
-        // Keep the point details mounted until this scroll finishes, so the page
-        // does not lose its height halfway through the smooth scroll.
-        const stickyHeader = document.querySelector('[data-trip-sticky-header="true"]');
-        const stickyBottom =
-          stickyHeader instanceof HTMLElement ? stickyHeader.getBoundingClientRect().bottom : 0;
-        const expectedTop = Math.round(stickyBottom + 10);
-        const actualTop = Math.round(stepper.getBoundingClientRect().top);
-        if (Math.abs(actualTop - expectedTop) <= 2) {
-          resolve();
-          return;
-        }
-
-        // The selected point panel is removed after this scroll. On a short
-        // viewport, scrolling the stepper all the way to the sticky header can
-        // exceed the page's new maximum scroll position once that panel collapses.
-        // Cap the target to the scroll range that will remain after the collapse.
-        const mapRow = stepper.closest<HTMLElement>('[data-trip-map-row]');
-        const mapColumn = mapRow?.querySelector<HTMLElement>('[data-trip-map-column]');
-        const removedHeight = Math.max(
-          0,
-          (mapRow?.getBoundingClientRect().height ?? 0) -
-            (mapColumn?.getBoundingClientRect().height ?? 0),
-        );
-        const maxScroll = Math.max(
-          0,
-          document.documentElement.scrollHeight -
-            window.innerHeight -
-            (willCollapsePointDetails ? removedHeight : 0),
-        );
-        const targetY = Math.min(Math.max(window.scrollY + actualTop - expectedTop, 0), maxScroll);
-
-        let fallbackTimer: number | undefined;
-        let stableFrames = 0;
-        let previousScrollY = window.scrollY;
-        let animationFrame = 0;
-        const checkScroll = () => {
-          if (Math.abs(window.scrollY - previousScrollY) <= 1) {
-            stableFrames += 1;
-          } else {
-            stableFrames = 0;
-          }
-          previousScrollY = window.scrollY;
-          if (stableFrames >= 4) {
-            finish();
-            return;
-          }
-          animationFrame = window.requestAnimationFrame(checkScroll);
-        };
-        const finish = () => {
-          document.removeEventListener('scrollend', finish);
-          if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
-          if (animationFrame) window.cancelAnimationFrame(animationFrame);
-          resolve();
-        };
-
-        document.addEventListener('scrollend', finish, { once: true });
-        fallbackTimer = window.setTimeout(finish, 2500);
-        window.scrollTo({ top: targetY, behavior: 'smooth' });
-        animationFrame = window.requestAnimationFrame(checkScroll);
-      }),
-    [],
-  );
-
-  const handlePointChange = useCallback(
-    (index: number) => {
-      // On mobile, scroll back while the selected point still occupies its
-      // space. Only then switch to overview and let the point details unmount.
-      if (index === -1 && selectedPointIndex >= 0 && isSmallScreen) {
-        void scrollToStepper(true).then(() => onPointChange(index));
-        return;
-      }
-      onPointChange(index);
-    },
-    [isSmallScreen, onPointChange, scrollToStepper, selectedPointIndex],
-  );
-
   useEffect(() => {
     const previous = previousPointIndex.current;
     previousPointIndex.current = selectedPointIndex;
     if (previous === selectedPointIndex || !isSmallScreen || selectedPointIndex < 0) return;
-    void scrollToStepper();
-  }, [isSmallScreen, scrollToStepper, selectedPointIndex]);
+    const stepper = stepperRef.current;
+    if (!stepper) return;
+
+    // Only point destinations need Stepper alignment. Returning to the overview
+    // is handled separately by TripDetailsView's downward layout compensation.
+    const stickyHeader = document.querySelector('[data-trip-sticky-header="true"]');
+    const stickyBottom =
+      stickyHeader instanceof HTMLElement ? stickyHeader.getBoundingClientRect().bottom : 0;
+    const expectedTop = Math.round(stickyBottom + 10);
+    const actualTop = Math.round(stepper.getBoundingClientRect().top);
+    if (Math.abs(actualTop - expectedTop) <= 2) return;
+
+    const targetY = window.scrollY + actualTop - expectedTop;
+    window.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
+  }, [isSmallScreen, selectedPointIndex]);
 
   return (
     <Card sx={TRIP_MAP_SECTION_CARD_SX}>
@@ -185,7 +112,7 @@ export function TripMapSection({
             <Button
               size="small"
               onClick={() =>
-                handlePointChange(navigablePointIndexes[isOverview ? 0 : currentNavigableIndex + 1])
+                onPointChange(navigablePointIndexes[isOverview ? 0 : currentNavigableIndex + 1])
               }
               disabled={!hasNext}
             >
@@ -201,7 +128,7 @@ export function TripMapSection({
             <Button
               size="small"
               onClick={() =>
-                handlePointChange(
+                onPointChange(
                   currentNavigableIndex <= 0
                     ? -1
                     : navigablePointIndexes[currentNavigableIndex - 1],

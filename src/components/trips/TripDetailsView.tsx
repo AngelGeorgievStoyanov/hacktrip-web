@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { TransitionEvent } from 'react';
 import type { CommentTarget } from '@/api/comments';
 import { TripDaysNav } from '@/components/trips/TripDaysNav';
 import { TripDetails } from '@/components/trips/TripDetails';
@@ -11,6 +12,7 @@ import { CommentsSection } from '@/components/comments/CommentsSection';
 import { Box } from '@mui/material';
 import styles from './TripDetailsView.module.css';
 import { buildTripUrl } from '@/lib/tripUrl';
+import { toMapPosition } from '@/lib/maps';
 import { tripRepresentativeImage } from '@/lib/images/representative';
 import { useTripGroup } from '@/hooks/useTripGroup';
 import { TripGroupSocialActions } from '@/components/social/TripGroupSocialActions';
@@ -34,6 +36,10 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const { data: tripGroup } = useTripGroup(trip);
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
+  const [isPointCardCollapsing, setIsPointCardCollapsing] = useState(false);
+  const [collapsingPointIndex, setCollapsingPointIndex] = useState<number | null>(null);
+  const mapColumnRef = useRef<HTMLDivElement | null>(null);
+  const pointInfoRef = useRef<HTMLDivElement | null>(null);
   const [tripCommentTarget, setTripCommentTarget] = useState<CommentTarget | null>(null);
   const [pointCommentTarget, setPointCommentTarget] = useState<CommentTarget | null>(null);
   const [tripGroupCommentsOpen, setTripGroupCommentsOpen] = useState(false);
@@ -44,6 +50,8 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   useEffect(() => {
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
+    setIsPointCardCollapsing(false);
+    setCollapsingPointIndex(null);
   }, [initialDayNumber]);
 
   const group = tripGroup ?? trip;
@@ -94,9 +102,49 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     }
   };
 
+  function handlePointChange(index: number): void {
+    const firstNavigablePointIndex = day.points.findIndex((point) => toMapPosition(point));
+    const isReturningFromFirstPoint =
+      selectedPointIndex === firstNavigablePointIndex && index === -1;
+    const pointCard = pointInfoRef.current;
+    const mapRect = mapColumnRef.current?.getBoundingClientRect();
+    const pointRect = pointCard?.getBoundingClientRect();
+    const isStackedBelowMap =
+      !!mapRect && !!pointRect && pointRect.top >= mapRect.bottom - 1;
+
+    if (isReturningFromFirstPoint && isStackedBelowMap && pointCard) {
+      setCollapsingPointIndex(selectedPointIndex);
+      setIsPointCardCollapsing(false);
+      setSelectedPointIndex(-1);
+      window.requestAnimationFrame(() => setIsPointCardCollapsing(true));
+      setPointCommentTarget(null);
+      return;
+    }
+
+    setSelectedPointIndex(index);
+    setIsPointCardCollapsing(false);
+    setCollapsingPointIndex(null);
+    setPointCommentTarget(null);
+  }
+
+  function handlePointCardTransitionEnd(event: TransitionEvent<HTMLDivElement>): void {
+    if (
+      event.target !== event.currentTarget ||
+      event.propertyName !== 'grid-template-rows'
+    ) {
+      return;
+    }
+    if (!isPointCardCollapsing) return;
+
+    setIsPointCardCollapsing(false);
+    setCollapsingPointIndex(null);
+  }
+
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
+    setIsPointCardCollapsing(false);
+    setCollapsingPointIndex(null);
     setTripCommentTarget(null);
     setPointCommentTarget(null);
     setTripGroupCommentsOpen(false);
@@ -181,7 +229,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
 
         {/* Second row: map and selected point details. */}
         <Box className={styles.tripDetailsMapRow} data-trip-map-row="true">
-          <Box className={styles.tripDetailsMap} data-trip-map-column="true">
+          <Box ref={mapColumnRef} className={styles.tripDetailsMap} data-trip-map-column="true">
             <TripMapSection
               key={`day-map-${day.id}`}
               points={day.points}
@@ -189,21 +237,28 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
                 day.lat != null && day.lng != null ? { lat: day.lat, lng: day.lng } : null
               }
               selectedPointIndex={selectedPointIndex}
-              onPointChange={(index) => {
-                setSelectedPointIndex(index);
-                setPointCommentTarget(null);
-              }}
+              onPointChange={handlePointChange}
             />
           </Box>
 
-          {day.points.length > 0 ? (
-            <Box className={styles.tripDetailsPointInfo}>
-              <PointsSection
-                points={day.points}
-                selectedPointIndex={selectedPointIndex}
-                pointCommentTarget={pointCommentTarget}
-                togglePointComments={togglePointComments}
-              />
+          {day.points.length > 0 && (selectedPointIndex >= 0 || collapsingPointIndex !== null) ? (
+            <Box
+              ref={pointInfoRef}
+              className={
+                isPointCardCollapsing
+                  ? `${styles.tripDetailsPointInfo} ${styles.tripDetailsPointInfoCollapsing}`
+                  : styles.tripDetailsPointInfo
+              }
+              onTransitionEnd={handlePointCardTransitionEnd}
+            >
+              <Box className={styles.tripDetailsPointInfoContent}>
+                <PointsSection
+                  points={day.points}
+                  selectedPointIndex={collapsingPointIndex ?? selectedPointIndex}
+                  pointCommentTarget={pointCommentTarget}
+                  togglePointComments={togglePointComments}
+                />
+              </Box>
             </Box>
           ) : null}
         </Box>
