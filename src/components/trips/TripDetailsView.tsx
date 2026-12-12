@@ -128,7 +128,12 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   }
 
   function handlePointCardTransitionEnd(event: TransitionEvent<HTMLDivElement>): void {
-    if (event.target !== event.currentTarget || event.propertyName !== 'grid-template-rows') return;
+    if (
+      event.target !== event.currentTarget ||
+      event.propertyName !== 'grid-template-rows'
+    ) {
+      return;
+    }
     if (!isPointCardCollapsing) return;
 
     setIsPointCardCollapsing(false);
