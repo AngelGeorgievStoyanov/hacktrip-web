@@ -181,7 +181,10 @@ export function restoreSession(expectedTokenVersion?: number): Promise<RefreshRe
   }
   const coordinatedRefresh = async (): Promise<RefreshResult> => {
     if (typeof navigator !== 'undefined' && navigator.locks) {
-      return navigator.locks.request(REFRESH_LOCK_NAME, { mode: 'exclusive' }, async () => {
+      return navigator.locks.request<RefreshResult>(
+        REFRESH_LOCK_NAME,
+        { mode: 'exclusive' },
+        async () => {
         if (refreshRefused) {
           return { status: 'rejected' };
         }
