@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Button, Card, MobileStepper, useMediaQuery, useTheme } from '@mui/material';
 import { GoogleMapView, type GoogleMapMarker } from '@/components/maps/GoogleMapView';
 import { toMapPosition, type MapPosition } from '@/lib/maps';
@@ -38,6 +38,7 @@ export function TripMapSection({
   const selectedPoint = selectedPointIndex >= 0 ? points[selectedPointIndex] : undefined;
   const focusPointId = selectedPoint && toMapPosition(selectedPoint) ? selectedPoint.id : null;
   const stepperRef = useRef<HTMLDivElement | null>(null);
+  const previousPointIndex = useRef(selectedPointIndex);
   const isSmallScreen = useMediaQuery(maxWidthQuery(BREAKPOINTS.tripDetails));
 
   const markers = useMemo<GoogleMapMarker[]>(
@@ -155,14 +156,21 @@ export function TripMapSection({
     (index: number) => {
       // On mobile, scroll back while the selected point still occupies its
       // space. Only then switch to overview and let the point details unmount.
-      if (index === -1 && currentNavigableIndex === 0 && isSmallScreen) {
+      if (index === -1 && selectedPointIndex >= 0 && isSmallScreen) {
         void scrollToStepper().then(() => onPointChange(index));
         return;
       }
       onPointChange(index);
     },
-    [currentNavigableIndex, isSmallScreen, onPointChange, scrollToStepper],
+    [isSmallScreen, onPointChange, scrollToStepper, selectedPointIndex],
   );
+
+  useEffect(() => {
+    const previous = previousPointIndex.current;
+    previousPointIndex.current = selectedPointIndex;
+    if (previous === selectedPointIndex || !isSmallScreen || selectedPointIndex < 0) return;
+    void scrollToStepper();
+  }, [isSmallScreen, scrollToStepper, selectedPointIndex]);
 
   return (
     <Card sx={TRIP_MAP_SECTION_CARD_SX}>
