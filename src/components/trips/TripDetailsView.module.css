@@ -34,6 +34,11 @@
   grid-template-columns: minmax(0, 600px) minmax(0, 500px);
 }
 
+/* The overview return performs its own measured scroll compensation. */
+.tripDetailsMapRow {
+  overflow-anchor: none;
+}
+
 .tripDetailsInfo,
 .tripDetailsImages,
 .tripDetailsMap,
