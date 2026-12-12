@@ -152,7 +152,9 @@ apiClient.interceptors.response.use(
         return apiClient(original);
       }
       if (result.status === 'transient') {
-        return Promise.reject(new ApiError('Session refresh temporarily unavailable', undefined, 503));
+        return Promise.reject(
+          new ApiError('Session refresh temporarily unavailable', undefined, 503),
+        );
       }
     }
 

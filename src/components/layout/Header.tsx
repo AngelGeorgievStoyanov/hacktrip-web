@@ -119,10 +119,7 @@ export function Header() {
           >
             {initials}
           </Avatar>
-          <Box
-            component="span"
-            sx={HEADER_PROFILE_NAME_SX}
-          >
+          <Box component="span" sx={HEADER_PROFILE_NAME_SX}>
             {displayName}
           </Box>
         </Button>
