@@ -24,6 +24,8 @@ declare module 'axios' {
      * anonymous and must not trigger a refresh attempt.
      */
     _usedPublicToken?: boolean;
+    /** Token generation used by this request, for avoiding refresh after another tab already rotated it. */
+    _authTokenVersion?: number;
   }
 }
 
@@ -65,6 +67,7 @@ apiClient.interceptors.request.use((requestConfig: InternalAxiosRequestConfig) =
     if (accessToken) {
       requestConfig.headers.set(AUTHORIZATION_HEADER, `Bearer ${accessToken}`);
       requestConfig._usedPublicToken = false;
+      requestConfig._authTokenVersion = tokenVersion;
     } else {
       requestConfig.headers.set(AUTHORIZATION_HEADER, `Bearer ${PUBLIC_FRONTEND_TOKEN}`);
       requestConfig._usedPublicToken = true;
@@ -159,7 +162,7 @@ function refreshSession(): Promise<RefreshResult> {
     });
 }
 
-export function restoreSession(): Promise<RefreshResult> {
+export function restoreSession(expectedTokenVersion?: number): Promise<RefreshResult> {
   if (refreshRefused) {
     return Promise.resolve({ status: 'rejected' });
   }
@@ -168,7 +171,10 @@ export function restoreSession(): Promise<RefreshResult> {
     return refreshPromise;
   }
 
-  const tokenVersionAtRequest = tokenVersion;
+  const tokenVersionAtRequest = expectedTokenVersion ?? tokenVersion;
+  if (accessToken && tokenVersion > tokenVersionAtRequest) {
+    return Promise.resolve({ status: 'ok', token: accessToken });
+  }
   const coordinatedRefresh = async (): Promise<RefreshResult> => {
     if (typeof navigator !== 'undefined' && navigator.locks) {
       return navigator.locks.request(REFRESH_LOCK_NAME, { mode: 'exclusive' }, async () => {
@@ -198,7 +204,12 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const original = error.config as
-      (InternalAxiosRequestConfig & { _retry?: boolean; _usedPublicToken?: boolean }) | undefined;
+      | (InternalAxiosRequestConfig & {
+          _retry?: boolean;
+          _usedPublicToken?: boolean;
+          _authTokenVersion?: number;
+        })
+      | undefined;
 
     if (
       original &&
@@ -208,7 +219,7 @@ apiClient.interceptors.response.use(
       error.response?.status === 401
     ) {
       original._retry = true;
-      const result = await restoreSession();
+      const result = await restoreSession(original._authTokenVersion);
 
       if (result.status === 'ok') {
         original.headers.set(AUTHORIZATION_HEADER, `Bearer ${result.token}`);
