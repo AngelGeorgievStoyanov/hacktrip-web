@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { TransitionEvent } from 'react';
 import type { CommentTarget } from '@/api/comments';
 import { TripDaysNav } from '@/components/trips/TripDaysNav';
 import { TripDetails } from '@/components/trips/TripDetails';
@@ -36,6 +37,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
   const [pointCardCollapseHeight, setPointCardCollapseHeight] = useState<number | null>(null);
+  const [collapsingPointIndex, setCollapsingPointIndex] = useState<number | null>(null);
   const mapColumnRef = useRef<HTMLDivElement | null>(null);
   const pointInfoRef = useRef<HTMLDivElement | null>(null);
   const [tripCommentTarget, setTripCommentTarget] = useState<CommentTarget | null>(null);
@@ -48,6 +50,8 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   useEffect(() => {
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
+    setPointCardCollapseHeight(null);
+    setCollapsingPointIndex(null);
   }, [initialDayNumber]);
 
   const group = tripGroup ?? trip;
@@ -107,7 +111,9 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     if (isReturningFromFirstPoint && pointCard) {
       const height = Math.ceil(pointCard.getBoundingClientRect().height);
       if (height > 0) {
+        setCollapsingPointIndex(selectedPointIndex);
         setPointCardCollapseHeight(height);
+        setSelectedPointIndex(-1);
         window.requestAnimationFrame(() => setPointCardCollapseHeight(0));
         setPointCommentTarget(null);
         return;
@@ -116,21 +122,23 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
 
     setSelectedPointIndex(index);
     setPointCardCollapseHeight(null);
+    setCollapsingPointIndex(null);
     setPointCommentTarget(null);
   }
 
-  function handlePointCardTransitionEnd(event: React.TransitionEvent<HTMLDivElement>): void {
+  function handlePointCardTransitionEnd(event: TransitionEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget || event.propertyName !== 'height') return;
     if (pointCardCollapseHeight !== 0) return;
 
-    setSelectedPointIndex(-1);
     setPointCardCollapseHeight(null);
+    setCollapsingPointIndex(null);
   }
 
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
-    setLastSelectedPointIndex(-1);
+    setPointCardCollapseHeight(null);
+    setCollapsingPointIndex(null);
     setTripCommentTarget(null);
     setPointCommentTarget(null);
     setTripGroupCommentsOpen(false);
@@ -244,9 +252,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
             >
               <PointsSection
                 points={day.points}
-                selectedPointIndex={
-                  selectedPointIndex >= 0 ? selectedPointIndex : -1
-                }
+                selectedPointIndex={collapsingPointIndex ?? selectedPointIndex}
                 pointCommentTarget={pointCommentTarget}
                 togglePointComments={togglePointComments}
               />
