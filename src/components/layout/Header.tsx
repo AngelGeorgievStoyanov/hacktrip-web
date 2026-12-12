@@ -89,8 +89,7 @@ export function Header() {
     await logout();
   }
 
-  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
-  const displayName = fullName || user?.email || '';
+  const displayName = user?.email?.trim().toLowerCase() || '';
   const initials =
     [user?.firstName, user?.lastName]
       .filter(Boolean)
@@ -114,11 +113,23 @@ export function Header() {
           <Avatar
             src={profileImage?.url || undefined}
             alt={displayName ? `${displayName} profile image` : 'Profile image'}
-            sx={{ width: 36, height: 36, flexShrink: 0, fontSize: '0.875rem', fontWeight: 600 }}
+            sx={{ width: 32, height: 32, flexShrink: 0, fontSize: '0.8rem', fontWeight: 600 }}
           >
             {initials}
           </Avatar>
-          <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }}>
+          <Box
+            component="span"
+            sx={{
+              minWidth: 0,
+              maxWidth: { xs: 120, sm: 180 },
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              textAlign: 'left',
+              fontSize: '0.8rem',
+              lineHeight: 1.2,
+            }}
+          >
             {displayName}
           </Box>
         </Button>
