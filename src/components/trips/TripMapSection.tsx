@@ -120,7 +120,7 @@ export function TripMapSection({
           maxScrollAfterCollapse,
         );
 
-        let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+        let fallbackTimer: number | undefined;
         let stableFrames = 0;
         let previousScrollY = window.scrollY;
         let animationFrame = 0;
@@ -139,7 +139,7 @@ export function TripMapSection({
         };
         const finish = () => {
           document.removeEventListener('scrollend', finish);
-          if (fallbackTimer) window.clearTimeout(fallbackTimer);
+          if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
           if (animationFrame) window.cancelAnimationFrame(animationFrame);
           resolve();
         };
