@@ -117,10 +117,7 @@ export function TripMapSection({
             window.innerHeight -
             (willCollapsePointDetails ? removedHeight : 0),
         );
-        const targetY = Math.min(
-          Math.max(window.scrollY + actualTop - expectedTop, 0),
-          maxScroll,
-        );
+        const targetY = Math.min(Math.max(window.scrollY + actualTop - expectedTop, 0), maxScroll);
 
         let fallbackTimer: number | undefined;
         let stableFrames = 0;
