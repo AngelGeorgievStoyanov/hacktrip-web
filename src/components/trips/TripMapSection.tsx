@@ -79,7 +79,7 @@ export function TripMapSection({
   );
 
   const scrollToStepper = useCallback(
-    () =>
+    (willCollapsePointDetails = false) =>
       new Promise<void>((resolve) => {
         const stepper = stepperRef.current;
         if (!stepper) {
@@ -111,14 +111,13 @@ export function TripMapSection({
           (mapRow?.getBoundingClientRect().height ?? 0) -
             (mapColumn?.getBoundingClientRect().height ?? 0),
         );
-        const maxScrollAfterCollapse = Math.max(
+        const maxScroll = Math.max(
           0,
-          document.documentElement.scrollHeight - window.innerHeight - removedHeight,
+          document.documentElement.scrollHeight -
+            window.innerHeight -
+            (willCollapsePointDetails ? removedHeight : 0),
         );
-        const targetY = Math.min(
-          Math.max(window.scrollY + actualTop - expectedTop, 0),
-          maxScrollAfterCollapse,
-        );
+        const targetY = Math.min(Math.max(window.scrollY + actualTop - expectedTop, 0), maxScroll);
 
         let fallbackTimer: number | undefined;
         let stableFrames = 0;
@@ -157,7 +156,7 @@ export function TripMapSection({
       // On mobile, scroll back while the selected point still occupies its
       // space. Only then switch to overview and let the point details unmount.
       if (index === -1 && selectedPointIndex >= 0 && isSmallScreen) {
-        void scrollToStepper().then(() => onPointChange(index));
+        void scrollToStepper(true).then(() => onPointChange(index));
         return;
       }
       onPointChange(index);
