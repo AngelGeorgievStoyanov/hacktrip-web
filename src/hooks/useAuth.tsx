@@ -108,6 +108,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const code = normalizeApiError(error).code;
         if (isAccountStatusError(code)) {
           setStatus('accountError');
+        } else if (
+          hadTransientRefreshFailure() ||
+          (normalizeApiError(error).status !== 401 && normalizeApiError(error).status !== 403)
+        ) {
+          // A timeout, aborted request, or server error must not be interpreted as logout.
+          setStatus('loading');
         } else {
           authToken.set(null);
           setToken(null);
