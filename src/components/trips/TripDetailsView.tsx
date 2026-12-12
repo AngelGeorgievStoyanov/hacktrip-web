@@ -35,7 +35,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const { data: tripGroup } = useTripGroup(trip);
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
-  const [lastSelectedPointIndex, setLastSelectedPointIndex] = useState(-1);
+  const [pointCardCollapseHeight, setPointCardCollapseHeight] = useState<number | null>(null);
   const mapColumnRef = useRef<HTMLDivElement | null>(null);
   const pointInfoRef = useRef<HTMLDivElement | null>(null);
   const [tripCommentTarget, setTripCommentTarget] = useState<CommentTarget | null>(null);
@@ -48,7 +48,6 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   useEffect(() => {
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
-    setLastSelectedPointIndex(-1);
   }, [initialDayNumber]);
 
   const group = tripGroup ?? trip;
@@ -99,46 +98,39 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     }
   };
 
-  async function handlePointChange(index: number): Promise<void> {
+  function handlePointChange(index: number): void {
     const firstNavigablePointIndex = day.points.findIndex((point) => toMapPosition(point));
     const isReturningFromFirstPoint =
       selectedPointIndex === firstNavigablePointIndex && index === -1;
-    const mapRect = mapColumnRef.current?.getBoundingClientRect();
-    const pointRect = pointInfoRef.current?.getBoundingClientRect();
-    const isStackedBelowMap =
-      !!mapRect && !!pointRect && pointRect.top >= mapRect.bottom - 1;
-    const scrollDistance =
-      isReturningFromFirstPoint && isStackedBelowMap && mapRect && pointRect
-        ? Math.max(0, Math.round(pointRect.bottom - mapRect.bottom))
-        : 0;
+    const pointCard = pointInfoRef.current;
 
-    if (scrollDistance > 0) {
-      // Keep Point 1 selected and mounted during the downward compensation.
-      // Only after scrolling finishes do we switch to overview and unmount it.
-      await new Promise<void>((resolve) => {
-        let finished = false;
-        const finish = (): void => {
-          if (finished) return;
-          finished = true;
-          window.removeEventListener('scrollend', finish);
-          window.clearTimeout(fallback);
-          resolve();
-        };
-        const fallback = window.setTimeout(finish, 1600);
-        window.addEventListener('scrollend', finish, { once: true });
-        window.scrollBy({ top: scrollDistance, behavior: 'smooth' });
-      });
+    if (isReturningFromFirstPoint && pointCard) {
+      const height = Math.ceil(pointCard.getBoundingClientRect().height);
+      if (height > 0) {
+        setPointCardCollapseHeight(height);
+        window.requestAnimationFrame(() => setPointCardCollapseHeight(0));
+        setPointCommentTarget(null);
+        return;
+      }
     }
 
     setSelectedPointIndex(index);
-    if (index >= 0) setLastSelectedPointIndex(index);
+    setPointCardCollapseHeight(null);
     setPointCommentTarget(null);
   }
+
+  function handlePointCardTransitionEnd(event: React.TransitionEvent<HTMLDivElement>): void {
+    if (event.target !== event.currentTarget || event.propertyName !== 'height') return;
+    if (pointCardCollapseHeight !== 0) return;
+
+    setSelectedPointIndex(-1);
+    setPointCardCollapseHeight(null);
+  }
+
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
     setLastSelectedPointIndex(-1);
-    setRetainPointCard(false);
     setTripCommentTarget(null);
     setPointCommentTarget(null);
     setTripGroupCommentsOpen(false);
@@ -236,7 +228,20 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
           </Box>
 
           {day.points.length > 0 ? (
-            <Box ref={pointInfoRef} className={styles.tripDetailsPointInfo}>
+            <Box
+              ref={pointInfoRef}
+              className={
+                pointCardCollapseHeight !== null
+                  ? styles.tripDetailsPointInfoCollapsing
+                  : styles.tripDetailsPointInfo
+              }
+              style={
+                pointCardCollapseHeight !== null
+                  ? { height: pointCardCollapseHeight, opacity: 0 }
+                  : undefined
+              }
+              onTransitionEnd={handlePointCardTransitionEnd}
+            >
               <PointsSection
                 points={day.points}
                 selectedPointIndex={
