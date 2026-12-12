@@ -24,19 +24,22 @@ declare module 'axios' {
      * anonymous and must not trigger a refresh attempt.
      */
     _usedPublicToken?: boolean;
+    /** Token generation used by this request, for avoiding refresh after another tab already rotated it. */
+    _authTokenVersion?: number;
   }
 }
 
 // Memory-only access token; the refresh token lives in an HttpOnly cookie owned by the browser.
 let accessToken: string | null = null;
 
-// Latched after the backend definitively refuses a refresh (401/403): there is no session, so
-// further 401s must not trigger more refresh requests until a new token arrives (login/refresh).
+// A definitive refresh refusal is latched so later 401s do not create a retry loop.
 let refreshRefused = false;
+let tokenVersion = 0;
 
 export const authToken = {
   set: (token: string | null): void => {
     accessToken = token;
+    tokenVersion += 1;
     if (token) {
       refreshRefused = false;
     }
@@ -64,6 +67,7 @@ apiClient.interceptors.request.use((requestConfig: InternalAxiosRequestConfig) =
     if (accessToken) {
       requestConfig.headers.set(AUTHORIZATION_HEADER, `Bearer ${accessToken}`);
       requestConfig._usedPublicToken = false;
+      requestConfig._authTokenVersion = tokenVersion;
     } else {
       requestConfig.headers.set(AUTHORIZATION_HEADER, `Bearer ${PUBLIC_FRONTEND_TOKEN}`);
       requestConfig._usedPublicToken = true;
@@ -71,6 +75,36 @@ apiClient.interceptors.request.use((requestConfig: InternalAxiosRequestConfig) =
   }
 
   return requestConfig;
+});
+
+const REFRESH_LOCK_NAME = 'hacktrip-auth-refresh';
+const REFRESH_CHANNEL_NAME = 'hacktrip-auth-refresh';
+
+const refreshChannel =
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel(REFRESH_CHANNEL_NAME)
+    : null;
+
+refreshChannel?.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const message = event.data;
+  if (
+    typeof message === 'object' &&
+    message !== null &&
+    'type' in message &&
+    message.type === 'token-refreshed' &&
+    'token' in message &&
+    typeof message.token === 'string'
+  ) {
+    authToken.set(message.token);
+  } else if (
+    typeof message === 'object' &&
+    message !== null &&
+    'type' in message &&
+    message.type === 'refresh-rejected'
+  ) {
+    refreshRefused = true;
+    authToken.set(null);
+  }
 });
 
 export type RefreshResult =
@@ -99,11 +133,19 @@ function refreshSession(): Promise<RefreshResult> {
     .then((response) => {
       const token = response.data.accessToken;
       authToken.set(token);
+      refreshChannel?.postMessage({ type: 'token-refreshed', token });
       return { status: 'ok' as const, token };
     })
     .catch((error) => {
-      const code = normalizeApiError(error).code;
-      if (isAccountStatusError(code)) {
+      const apiError = normalizeApiError(error);
+      if (
+        axios.isAxiosError(error) &&
+        (error.response?.status === 429 || /too many requests|rate.?limit/i.test(apiError.message))
+      ) {
+        // The refresh cookie may still be valid. A temporary limit is not a logout signal.
+        return { status: 'transient' as const };
+      }
+      if (isAccountStatusError(apiError.code)) {
         authToken.set(null);
         return { status: 'accountError' as const };
       }
@@ -112,6 +154,7 @@ function refreshSession(): Promise<RefreshResult> {
         if (status === 401 || status === 403) {
           refreshRefused = true;
           authToken.set(null);
+          refreshChannel?.postMessage({ type: 'refresh-rejected' });
           return { status: 'rejected' as const };
         }
       }
@@ -119,23 +162,62 @@ function refreshSession(): Promise<RefreshResult> {
     });
 }
 
-export function restoreSession(): Promise<RefreshResult> {
+export function restoreSession(expectedTokenVersion?: number): Promise<RefreshResult> {
   if (refreshRefused) {
     return Promise.resolve({ status: 'rejected' });
   }
-  return (
-    refreshPromise ??
-    (refreshPromise = refreshSession().finally(() => {
-      refreshPromise = null;
-    }))
-  );
+
+  if (expectedTokenVersion === undefined && accessToken) {
+    return Promise.resolve({ status: 'ok', token: accessToken });
+  }
+
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  const tokenVersionAtRequest = expectedTokenVersion ?? tokenVersion;
+  if (accessToken && tokenVersion > tokenVersionAtRequest) {
+    return Promise.resolve({ status: 'ok', token: accessToken });
+  }
+  const coordinatedRefresh = async (): Promise<RefreshResult> => {
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      return navigator.locks.request<Promise<RefreshResult>>(
+        REFRESH_LOCK_NAME,
+        { mode: 'exclusive' },
+        async (): Promise<RefreshResult> => {
+          if (refreshRefused) {
+            return { status: 'rejected' };
+          }
+
+          // Another tab may have refreshed while this tab was waiting for the shared lock.
+          if (tokenVersion > tokenVersionAtRequest && accessToken) {
+            return { status: 'ok', token: accessToken };
+          }
+
+          return refreshSession();
+        },
+      );
+    }
+
+    return refreshSession();
+  };
+
+  refreshPromise = coordinatedRefresh().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
 }
 
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const original = error.config as
-      (InternalAxiosRequestConfig & { _retry?: boolean; _usedPublicToken?: boolean }) | undefined;
+      | (InternalAxiosRequestConfig & {
+          _retry?: boolean;
+          _usedPublicToken?: boolean;
+          _authTokenVersion?: number;
+        })
+      | undefined;
 
     if (
       original &&
@@ -145,7 +227,7 @@ apiClient.interceptors.response.use(
       error.response?.status === 401
     ) {
       original._retry = true;
-      const result = await restoreSession();
+      const result = await restoreSession(original._authTokenVersion);
 
       if (result.status === 'ok') {
         original.headers.set(AUTHORIZATION_HEADER, `Bearer ${result.token}`);
@@ -153,7 +235,7 @@ apiClient.interceptors.response.use(
       }
       if (result.status === 'transient') {
         return Promise.reject(
-          new ApiError('Session refresh temporarily unavailable', undefined, 503),
+          new ApiError('Session refresh temporarily unavailable', 'SESSION_REFRESH_TEMPORARY', 503),
         );
       }
     }
