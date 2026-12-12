@@ -100,17 +100,54 @@ export function TripMapSection({
           return;
         }
 
+        // The selected point panel is removed after this scroll. On a short
+        // viewport, scrolling the stepper all the way to the sticky header can
+        // exceed the page's new maximum scroll position once that panel collapses.
+        // Cap the target to the scroll range that will remain after the collapse.
+        const mapRow = stepper.closest<HTMLElement>('[data-trip-map-row]');
+        const mapColumn = mapRow?.querySelector<HTMLElement>('[data-trip-map-column]');
+        const removedHeight = Math.max(
+          0,
+          (mapRow?.getBoundingClientRect().height ?? 0) -
+            (mapColumn?.getBoundingClientRect().height ?? 0),
+        );
+        const maxScrollAfterCollapse = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight - removedHeight,
+        );
+        const targetY = Math.min(
+          Math.max(window.scrollY + actualTop - expectedTop, 0),
+          maxScrollAfterCollapse,
+        );
+
         let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+        let stableFrames = 0;
+        let previousScrollY = window.scrollY;
+        let animationFrame = 0;
+        const checkScroll = () => {
+          if (Math.abs(window.scrollY - previousScrollY) <= 1) {
+            stableFrames += 1;
+          } else {
+            stableFrames = 0;
+          }
+          previousScrollY = window.scrollY;
+          if (stableFrames >= 4) {
+            finish();
+            return;
+          }
+          animationFrame = window.requestAnimationFrame(checkScroll);
+        };
         const finish = () => {
           document.removeEventListener('scrollend', finish);
           if (fallbackTimer) window.clearTimeout(fallbackTimer);
+          if (animationFrame) window.cancelAnimationFrame(animationFrame);
           resolve();
         };
 
         document.addEventListener('scrollend', finish, { once: true });
-        fallbackTimer = window.setTimeout(finish, 900);
-        const targetY = window.scrollY + actualTop - expectedTop;
-        window.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
+        fallbackTimer = window.setTimeout(finish, 2500);
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+        animationFrame = window.requestAnimationFrame(checkScroll);
       }),
     [],
   );
