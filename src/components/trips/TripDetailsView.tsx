@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CommentTarget } from '@/api/comments';
 import { TripDaysNav } from '@/components/trips/TripDaysNav';
 import { TripDetails } from '@/components/trips/TripDetails';
@@ -35,6 +35,9 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
   const [lastSelectedPointIndex, setLastSelectedPointIndex] = useState(-1);
+  const [retainPointCard, setRetainPointCard] = useState(false);
+  const mapColumnRef = useRef<HTMLDivElement | null>(null);
+  const pointInfoRef = useRef<HTMLDivElement | null>(null);
   const [tripCommentTarget, setTripCommentTarget] = useState<CommentTarget | null>(null);
   const [pointCommentTarget, setPointCommentTarget] = useState<CommentTarget | null>(null);
   const [tripGroupCommentsOpen, setTripGroupCommentsOpen] = useState(false);
@@ -46,6 +49,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
     setLastSelectedPointIndex(-1);
+    setRetainPointCard(false);
   }, [initialDayNumber]);
 
   const group = tripGroup ?? trip;
@@ -96,10 +100,55 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     }
   };
 
+  async function handlePointChange(index: number): Promise<void> {
+    const isReturningFromFirstPoint = selectedPointIndex === 0 && index === -1;
+    const mapColumn = mapColumnRef.current;
+    const pointInfo = pointInfoRef.current;
+    const mapRect = mapColumn?.getBoundingClientRect();
+    const pointRect = pointInfo?.getBoundingClientRect();
+    const isStackedBelowMap =
+      !!mapRect && !!pointRect && pointRect.top >= mapRect.bottom - 1;
+    const scrollDistance =
+      isReturningFromFirstPoint && isStackedBelowMap && mapRect && pointRect
+        ? Math.max(0, Math.round(pointRect.bottom - mapRect.bottom))
+        : 0;
+
+    if (scrollDistance > 0) {
+      // Keep the point card mounted until its full vertical footprint has been
+      // compensated by scrolling; only then let the layout collapse.
+      setRetainPointCard(true);
+      setSelectedPointIndex(-1);
+      setPointCommentTarget(null);
+      window.scrollBy({ top: scrollDistance, behavior: 'smooth' });
+
+      await new Promise<void>((resolve) => {
+        let finished = false;
+        const finish = (): void => {
+          if (finished) return;
+          finished = true;
+          window.removeEventListener('scrollend', finish);
+          window.clearTimeout(fallback);
+          resolve();
+        };
+        const fallback = window.setTimeout(finish, 1600);
+        window.addEventListener('scrollend', finish, { once: true });
+      });
+
+      setRetainPointCard(false);
+      return;
+    }
+
+    setSelectedPointIndex(index);
+    if (index >= 0) setLastSelectedPointIndex(index);
+    setRetainPointCard(false);
+    setPointCommentTarget(null);
+  }
+
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
     setLastSelectedPointIndex(-1);
+    setRetainPointCard(false);
     setTripCommentTarget(null);
     setPointCommentTarget(null);
     setTripGroupCommentsOpen(false);
@@ -184,7 +233,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
 
         {/* Second row: map and selected point details. */}
         <Box className={styles.tripDetailsMapRow} data-trip-map-row="true">
-          <Box className={styles.tripDetailsMap} data-trip-map-column="true">
+          <Box ref={mapColumnRef} className={styles.tripDetailsMap} data-trip-map-column="true">
             <TripMapSection
               key={`day-map-${day.id}`}
               points={day.points}
@@ -192,22 +241,19 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
                 day.lat != null && day.lng != null ? { lat: day.lat, lng: day.lng } : null
               }
               selectedPointIndex={selectedPointIndex}
-              onPointChange={(index) => {
-                setSelectedPointIndex(index);
-                if (index >= 0) setLastSelectedPointIndex(index);
-                setPointCommentTarget(null);
-              }}
+              onPointChange={handlePointChange}
             />
           </Box>
 
           {day.points.length > 0 ? (
-            <Box className={styles.tripDetailsPointInfo}>
+            <Box ref={pointInfoRef} className={styles.tripDetailsPointInfo}>
               <PointsSection
                 points={day.points}
                 selectedPointIndex={
-                  selectedPointIndex >= 0 ? selectedPointIndex : lastSelectedPointIndex
+                  selectedPointIndex >= 0 || retainPointCard
+                    ? (selectedPointIndex >= 0 ? selectedPointIndex : lastSelectedPointIndex)
+                    : -1
                 }
-                isHidden={selectedPointIndex < 0}
                 pointCommentTarget={pointCommentTarget}
                 togglePointComments={togglePointComments}
               />
