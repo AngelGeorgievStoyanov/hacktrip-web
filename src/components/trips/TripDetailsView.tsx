@@ -138,6 +138,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
+    setIsPointCardCollapsing(false);
     setCollapsingPointIndex(null);
     setTripCommentTarget(null);
     setPointCommentTarget(null);
