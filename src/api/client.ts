@@ -30,13 +30,14 @@ declare module 'axios' {
 // Memory-only access token; the refresh token lives in an HttpOnly cookie owned by the browser.
 let accessToken: string | null = null;
 
-// Latched after the backend definitively refuses a refresh (401/403): there is no session, so
-// further 401s must not trigger more refresh requests until a new token arrives (login/refresh).
+// A definitive refresh refusal is latched so later 401s do not create a retry loop.
 let refreshRefused = false;
+let tokenVersion = 0;
 
 export const authToken = {
   set: (token: string | null): void => {
     accessToken = token;
+    tokenVersion += 1;
     if (token) {
       refreshRefused = false;
     }
@@ -73,6 +74,28 @@ apiClient.interceptors.request.use((requestConfig: InternalAxiosRequestConfig) =
   return requestConfig;
 });
 
+const REFRESH_LOCK_NAME = 'hacktrip-auth-refresh';
+const REFRESH_CHANNEL_NAME = 'hacktrip-auth-refresh';
+
+const refreshChannel =
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel(REFRESH_CHANNEL_NAME)
+    : null;
+
+refreshChannel?.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const message = event.data;
+  if (
+    typeof message === 'object' &&
+    message !== null &&
+    'type' in message &&
+    message.type === 'token-refreshed' &&
+    'token' in message &&
+    typeof message.token === 'string'
+  ) {
+    authToken.set(message.token);
+  }
+});
+
 export type RefreshResult =
   | { status: 'ok'; token: string }
   | { status: 'accountError' }
@@ -99,11 +122,19 @@ function refreshSession(): Promise<RefreshResult> {
     .then((response) => {
       const token = response.data.accessToken;
       authToken.set(token);
+      refreshChannel?.postMessage({ type: 'token-refreshed', token });
       return { status: 'ok' as const, token };
     })
     .catch((error) => {
-      const code = normalizeApiError(error).code;
-      if (isAccountStatusError(code)) {
+      const apiError = normalizeApiError(error);
+      if (
+        axios.isAxiosError(error) &&
+        (error.response?.status === 429 || /too many requests|rate.?limit/i.test(apiError.message))
+      ) {
+        // The refresh cookie may still be valid. A temporary limit is not a logout signal.
+        return { status: 'transient' as const };
+      }
+      if (isAccountStatusError(apiError.code)) {
         authToken.set(null);
         return { status: 'accountError' as const };
       }
@@ -123,12 +154,35 @@ export function restoreSession(): Promise<RefreshResult> {
   if (refreshRefused) {
     return Promise.resolve({ status: 'rejected' });
   }
-  return (
-    refreshPromise ??
-    (refreshPromise = refreshSession().finally(() => {
-      refreshPromise = null;
-    }))
-  );
+
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  const tokenVersionAtRequest = tokenVersion;
+  const coordinatedRefresh = async (): Promise<RefreshResult> => {
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      return navigator.locks.request(REFRESH_LOCK_NAME, { mode: 'exclusive' }, async () => {
+        if (refreshRefused) {
+          return { status: 'rejected' };
+        }
+
+        // Another tab may have refreshed while this tab was waiting for the shared lock.
+        if (tokenVersion > tokenVersionAtRequest && accessToken) {
+          return { status: 'ok', token: accessToken };
+        }
+
+        return refreshSession();
+      });
+    }
+
+    return refreshSession();
+  };
+
+  refreshPromise = coordinatedRefresh().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
 }
 
 apiClient.interceptors.response.use(
@@ -153,7 +207,11 @@ apiClient.interceptors.response.use(
       }
       if (result.status === 'transient') {
         return Promise.reject(
-          new ApiError('Session refresh temporarily unavailable', undefined, 503),
+          new ApiError(
+            'Session refresh temporarily unavailable',
+            'SESSION_REFRESH_TEMPORARY',
+            503,
+          ),
         );
       }
     }
