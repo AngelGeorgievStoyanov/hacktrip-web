@@ -33,12 +33,18 @@ let accessToken: string | null = null;
 // Latched after the backend definitively refuses a refresh (401/403): there is no session, so
 // further 401s must not trigger more refresh requests until a new token arrives (login/refresh).
 let refreshRefused = false;
+let refreshTransientFailure = false;
+
+export function hadTransientRefreshFailure(): boolean {
+  return refreshTransientFailure;
+}
 
 export const authToken = {
   set: (token: string | null): void => {
     accessToken = token;
     if (token) {
       refreshRefused = false;
+      refreshTransientFailure = false;
     }
   },
 };
@@ -99,6 +105,7 @@ function refreshSession(): Promise<RefreshResult> {
       return { status: 'ok' as const, token };
     })
     .catch((error) => {
+      refreshTransientFailure = false;
       const code = normalizeApiError(error).code;
       if (isAccountStatusError(code)) {
         authToken.set(null);
@@ -108,14 +115,12 @@ function refreshSession(): Promise<RefreshResult> {
         const status = error.response?.status;
         if (status === 401 || status === 403) {
           refreshRefused = true;
-        }
-        if (status === 401) {
           authToken.set(null);
         } else {
-          accessToken = null;
+          refreshTransientFailure = true;
         }
       } else {
-        accessToken = null;
+        refreshTransientFailure = true;
       }
       return { status: 'failed' as const };
     });
