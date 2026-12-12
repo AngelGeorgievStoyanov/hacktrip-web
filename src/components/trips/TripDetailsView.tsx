@@ -107,8 +107,12 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     const isReturningFromFirstPoint =
       selectedPointIndex === firstNavigablePointIndex && index === -1;
     const pointCard = pointInfoRef.current;
+    const mapRect = mapColumnRef.current?.getBoundingClientRect();
+    const pointRect = pointCard?.getBoundingClientRect();
+    const isStackedBelowMap =
+      !!mapRect && !!pointRect && pointRect.top >= mapRect.bottom - 1;
 
-    if (isReturningFromFirstPoint && pointCard) {
+    if (isReturningFromFirstPoint && isStackedBelowMap && pointCard) {
       const height = Math.ceil(pointCard.getBoundingClientRect().height);
       if (height > 0) {
         setCollapsingPointIndex(selectedPointIndex);
