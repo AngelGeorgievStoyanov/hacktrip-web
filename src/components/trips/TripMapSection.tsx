@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Button, Card, MobileStepper, useMediaQuery, useTheme } from '@mui/material';
 import { GoogleMapView, type GoogleMapMarker } from '@/components/maps/GoogleMapView';
 import { toMapPosition, type MapPosition } from '@/lib/maps';
@@ -155,11 +155,7 @@ export function TripMapSection({
     (index: number) => {
       // On mobile, scroll back while the selected point still occupies its
       // space. Only then switch to overview and let the point details unmount.
-      if (
-        index === -1 &&
-        currentNavigableIndex === 0 &&
-        isSmallScreen
-      ) {
+      if (index === -1 && currentNavigableIndex === 0 && isSmallScreen) {
         void scrollToStepper().then(() => onPointChange(index));
         return;
       }
