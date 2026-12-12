@@ -11,6 +11,7 @@ import { CommentsSection } from '@/components/comments/CommentsSection';
 import { Box } from '@mui/material';
 import styles from './TripDetailsView.module.css';
 import { buildTripUrl } from '@/lib/tripUrl';
+import { toMapPosition } from '@/lib/maps';
 import { tripRepresentativeImage } from '@/lib/images/representative';
 import { useTripGroup } from '@/hooks/useTripGroup';
 import { TripGroupSocialActions } from '@/components/social/TripGroupSocialActions';
@@ -101,7 +102,9 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   };
 
   async function handlePointChange(index: number): Promise<void> {
-    const isReturningFromFirstPoint = selectedPointIndex === 0 && index === -1;
+    const firstNavigablePointIndex = day.points.findIndex((point) => toMapPosition(point));
+    const isReturningFromFirstPoint =
+      selectedPointIndex === firstNavigablePointIndex && index === -1;
     const mapColumn = mapColumnRef.current;
     const pointInfo = pointInfoRef.current;
     const mapRect = mapColumn?.getBoundingClientRect();
@@ -119,8 +122,6 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
       setRetainPointCard(true);
       setSelectedPointIndex(-1);
       setPointCommentTarget(null);
-      window.scrollBy({ top: scrollDistance, behavior: 'smooth' });
-
       await new Promise<void>((resolve) => {
         let finished = false;
         const finish = (): void => {
@@ -132,6 +133,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
         };
         const fallback = window.setTimeout(finish, 1600);
         window.addEventListener('scrollend', finish, { once: true });
+        window.scrollBy({ top: scrollDistance, behavior: 'smooth' });
       });
 
       setRetainPointCard(false);
