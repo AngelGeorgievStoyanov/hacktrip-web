@@ -22,6 +22,8 @@ import {
   HEADER_ROOT_SX,
   HEADER_PROFILE_SX,
   HEADER_PROFILE_BUTTON_SX,
+  HEADER_PROFILE_AVATAR_SX,
+  HEADER_PROFILE_NAME_SX,
   HEADER_MENU_ICON_SX,
   HEADER_DRAWER_PAPER_SX,
   HEADER_DRAWER_NAV_SX,
@@ -113,22 +115,13 @@ export function Header() {
           <Avatar
             src={profileImage?.url || undefined}
             alt={displayName ? `${displayName} profile image` : 'Profile image'}
-            sx={{ width: 32, height: 32, flexShrink: 0, fontSize: '0.8rem', fontWeight: 600 }}
+            sx={HEADER_PROFILE_AVATAR_SX}
           >
             {initials}
           </Avatar>
           <Box
             component="span"
-            sx={{
-              minWidth: 0,
-              maxWidth: { xs: 120, sm: 180 },
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              textAlign: 'left',
-              fontSize: '0.8rem',
-              lineHeight: 1.2,
-            }}
+            sx={HEADER_PROFILE_NAME_SX}
           >
             {displayName}
           </Box>

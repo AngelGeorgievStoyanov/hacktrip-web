@@ -33,18 +33,12 @@ let accessToken: string | null = null;
 // Latched after the backend definitively refuses a refresh (401/403): there is no session, so
 // further 401s must not trigger more refresh requests until a new token arrives (login/refresh).
 let refreshRefused = false;
-let refreshTransientFailure = false;
-
-export function hadTransientRefreshFailure(): boolean {
-  return refreshTransientFailure;
-}
 
 export const authToken = {
   set: (token: string | null): void => {
     accessToken = token;
     if (token) {
       refreshRefused = false;
-      refreshTransientFailure = false;
     }
   },
 };
@@ -80,7 +74,10 @@ apiClient.interceptors.request.use((requestConfig: InternalAxiosRequestConfig) =
 });
 
 export type RefreshResult =
-  { status: 'ok'; token: string } | { status: 'accountError' } | { status: 'failed' };
+  | { status: 'ok'; token: string }
+  | { status: 'accountError' }
+  | { status: 'rejected' }
+  | { status: 'transient' };
 
 const ACCOUNT_STATUS_CODES = [
   API_ERROR_CODES.EMAIL_NOT_VERIFIED,
@@ -105,7 +102,6 @@ function refreshSession(): Promise<RefreshResult> {
       return { status: 'ok' as const, token };
     })
     .catch((error) => {
-      refreshTransientFailure = false;
       const code = normalizeApiError(error).code;
       if (isAccountStatusError(code)) {
         authToken.set(null);
@@ -116,19 +112,16 @@ function refreshSession(): Promise<RefreshResult> {
         if (status === 401 || status === 403) {
           refreshRefused = true;
           authToken.set(null);
-        } else {
-          refreshTransientFailure = true;
+          return { status: 'rejected' as const };
         }
-      } else {
-        refreshTransientFailure = true;
       }
-      return { status: 'failed' as const };
-    });
+      return { status: 'transient' as const };
+    });;
 }
 
 export function restoreSession(): Promise<RefreshResult> {
   if (refreshRefused) {
-    return Promise.resolve({ status: 'failed' });
+    return Promise.resolve({ status: 'rejected' });
   }
   return (
     refreshPromise ??

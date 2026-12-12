@@ -13,6 +13,23 @@ export const HEADER_PROFILE_SX = {
     flex: '1 1 0%',
   },
 } as const;
+export const HEADER_PROFILE_AVATAR_SX = {
+  width: UI_SIZES.iconLarge,
+  height: UI_SIZES.iconLarge,
+  flexShrink: 0,
+  fontSize: '0.8rem',
+  fontWeight: 600,
+} as const;
+export const HEADER_PROFILE_NAME_SX = {
+  minWidth: 0,
+  maxWidth: { xs: 120, sm: 180 },
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  textAlign: 'left',
+  fontSize: '0.8rem',
+  lineHeight: 1.2,
+} as const;
 export const HEADER_PROFILE_BUTTON_SX = {
   display: 'flex',
   alignItems: 'center',
