@@ -34,6 +34,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const { data: tripGroup } = useTripGroup(trip);
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
+  const [lastSelectedPointIndex, setLastSelectedPointIndex] = useState(-1);
   const [tripCommentTarget, setTripCommentTarget] = useState<CommentTarget | null>(null);
   const [pointCommentTarget, setPointCommentTarget] = useState<CommentTarget | null>(null);
   const [tripGroupCommentsOpen, setTripGroupCommentsOpen] = useState(false);
@@ -44,6 +45,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   useEffect(() => {
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
+    setLastSelectedPointIndex(-1);
   }, [initialDayNumber]);
 
   const group = tripGroup ?? trip;
@@ -97,6 +99,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
+    setLastSelectedPointIndex(-1);
     setTripCommentTarget(null);
     setPointCommentTarget(null);
     setTripGroupCommentsOpen(false);
@@ -191,6 +194,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
               selectedPointIndex={selectedPointIndex}
               onPointChange={(index) => {
                 setSelectedPointIndex(index);
+                if (index >= 0) setLastSelectedPointIndex(index);
                 setPointCommentTarget(null);
               }}
             />
@@ -200,7 +204,10 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
             <Box className={styles.tripDetailsPointInfo}>
               <PointsSection
                 points={day.points}
-                selectedPointIndex={selectedPointIndex}
+                selectedPointIndex={
+                  selectedPointIndex >= 0 ? selectedPointIndex : lastSelectedPointIndex
+                }
+                isHidden={selectedPointIndex < 0}
                 pointCommentTarget={pointCommentTarget}
                 togglePointComments={togglePointComments}
               />
