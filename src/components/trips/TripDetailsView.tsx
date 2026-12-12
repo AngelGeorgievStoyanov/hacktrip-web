@@ -36,7 +36,6 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
   const [activeDayNumber, setActiveDayNumber] = useState(initialDayNumber);
   const [selectedPointIndex, setSelectedPointIndex] = useState(-1);
   const [lastSelectedPointIndex, setLastSelectedPointIndex] = useState(-1);
-  const [retainPointCard, setRetainPointCard] = useState(false);
   const mapColumnRef = useRef<HTMLDivElement | null>(null);
   const pointInfoRef = useRef<HTMLDivElement | null>(null);
   const [tripCommentTarget, setTripCommentTarget] = useState<CommentTarget | null>(null);
@@ -50,7 +49,6 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     setActiveDayNumber(initialDayNumber);
     setSelectedPointIndex(-1);
     setLastSelectedPointIndex(-1);
-    setRetainPointCard(false);
   }, [initialDayNumber]);
 
   const group = tripGroup ?? trip;
@@ -105,10 +103,8 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
     const firstNavigablePointIndex = day.points.findIndex((point) => toMapPosition(point));
     const isReturningFromFirstPoint =
       selectedPointIndex === firstNavigablePointIndex && index === -1;
-    const mapColumn = mapColumnRef.current;
-    const pointInfo = pointInfoRef.current;
-    const mapRect = mapColumn?.getBoundingClientRect();
-    const pointRect = pointInfo?.getBoundingClientRect();
+    const mapRect = mapColumnRef.current?.getBoundingClientRect();
+    const pointRect = pointInfoRef.current?.getBoundingClientRect();
     const isStackedBelowMap =
       !!mapRect && !!pointRect && pointRect.top >= mapRect.bottom - 1;
     const scrollDistance =
@@ -117,11 +113,8 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
         : 0;
 
     if (scrollDistance > 0) {
-      // Keep the point card mounted until its full vertical footprint has been
-      // compensated by scrolling; only then let the layout collapse.
-      setRetainPointCard(true);
-      setSelectedPointIndex(-1);
-      setPointCommentTarget(null);
+      // Keep Point 1 selected and mounted during the downward compensation.
+      // Only after scrolling finishes do we switch to overview and unmount it.
       await new Promise<void>((resolve) => {
         let finished = false;
         const finish = (): void => {
@@ -135,17 +128,12 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
         window.addEventListener('scrollend', finish, { once: true });
         window.scrollBy({ top: scrollDistance, behavior: 'smooth' });
       });
-
-      setRetainPointCard(false);
-      return;
     }
 
     setSelectedPointIndex(index);
     if (index >= 0) setLastSelectedPointIndex(index);
-    setRetainPointCard(false);
     setPointCommentTarget(null);
   }
-
   function handleSelectDay(dayNumber: number): void {
     setActiveDayNumber(dayNumber);
     setSelectedPointIndex(-1);
@@ -252,9 +240,7 @@ export function TripDetailsView({ trip, initialDayNumber }: TripDetailsViewProps
               <PointsSection
                 points={day.points}
                 selectedPointIndex={
-                  selectedPointIndex >= 0 || retainPointCard
-                    ? (selectedPointIndex >= 0 ? selectedPointIndex : lastSelectedPointIndex)
-                    : -1
+                  selectedPointIndex >= 0 ? selectedPointIndex : -1
                 }
                 pointCommentTarget={pointCommentTarget}
                 togglePointComments={togglePointComments}
