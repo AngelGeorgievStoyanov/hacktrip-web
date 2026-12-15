@@ -25,7 +25,7 @@ export interface ProfileDto {
  * never part of the ProfileDto returned to the frontend during authentication.
  */
 export interface AuthUserDto {
-  id: string;
+  userRef: string;
   email: string;
   firstName: string;
   lastName: string;
