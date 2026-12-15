@@ -109,7 +109,7 @@ export function AdminUsers() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (userId: string) => adminApi.deleteUser(userId),
+    mutationFn: (userRef: string) => adminApi.deleteUser(userRef),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }),
     onError: (e) => setError(getGenericErrorMessage(e)),
   });
@@ -194,7 +194,7 @@ export function AdminUsers() {
             {visibleUsers.map((u) => {
               const canManage = isAdmin || (isManager && u.role === 'user');
               return (
-                <Card key={u.id} sx={ADMIN_USER_CARD_SX}>
+                <Card key={u.userRef} sx={ADMIN_USER_CARD_SX}>
                   <CardContent sx={ADMIN_USER_CARD_CONTENT_SX}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       <Avatar
@@ -245,7 +245,7 @@ export function AdminUsers() {
                     </Stack>
                     <Divider />
                     <Typography variant="body2">
-                      <strong>User ID:</strong> {u.id}
+                      <strong>User reference:</strong> {u.userRef}
                     </Typography>
                     <Typography variant="body2">
                       <strong>Email:</strong> {u.email}
@@ -276,7 +276,7 @@ export function AdminUsers() {
                     {canManage ? (
                       <Button
                         component={Link}
-                        href={`/admin/users/${u.id}`}
+                        href={`/admin/users/${u.userRef}`}
                         variant="contained"
                         sx={BUTTON_STYLES.edit}
                       >
@@ -292,7 +292,7 @@ export function AdminUsers() {
                             'Are you sure you want to delete this user?',
                             'Delete Confirmation',
                           ).then((confirmed) => {
-                            if (confirmed) deleteMutation.mutate(u.id);
+                            if (confirmed) deleteMutation.mutate(u.userRef);
                           })
                         }
                       >
