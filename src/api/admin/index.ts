@@ -58,30 +58,30 @@ export const adminApi = {
     return data;
   },
 
-  updateUser: async (userId: string, input: AdminUserUpdateInput): Promise<AuthUserDto> => {
+  updateUser: async (userRef: string, input: AdminUserUpdateInput): Promise<AuthUserDto> => {
     const body = adminUserUpdateSchema.parse(input);
-    const { data } = await apiClient.put<AuthUserDto>(`${ADMIN}/users/${userId}`, body);
+    const { data } = await apiClient.put<AuthUserDto>(`${ADMIN}/users/${userRef}`, body);
     return data;
   },
 
-  deleteUser: async (userId: string): Promise<void> => {
-    await apiClient.delete(`${ADMIN}/users/${userId}`);
+  deleteUser: async (userRef: string): Promise<void> => {
+    await apiClient.delete(`${ADMIN}/users/${userRef}`);
   },
 
-  getUserProfileImage: async (userId: string): Promise<ImageDto | null> => {
-    const { data } = await apiClient.get<ImageDto | null>(`${ADMIN}/users/${userId}/image`);
+  getUserProfileImage: async (userRef: string): Promise<ImageDto | null> => {
+    const { data } = await apiClient.get<ImageDto | null>(`${ADMIN}/users/${userRef}/image`);
     return data;
   },
 
-  uploadUserProfileImage: async (userId: string, file: File): Promise<ImageDto> => {
+  uploadUserProfileImage: async (userRef: string, file: File): Promise<ImageDto> => {
     const formData = new FormData();
     formData.append('file', file);
-    const { data } = await apiClient.post<ImageDto>(`${ADMIN}/users/${userId}/image`, formData);
+    const { data } = await apiClient.post<ImageDto>(`${ADMIN}/users/${userRef}/image`, formData);
     return data;
   },
 
-  deleteUserProfileImage: async (userId: string): Promise<void> => {
-    await apiClient.delete(`${ADMIN}/users/${userId}/image`);
+  deleteUserProfileImage: async (userRef: string): Promise<void> => {
+    await apiClient.delete(`${ADMIN}/users/${userRef}/image`);
   },
 
   listFailedLogs: async (query: AdminListQuery = {}): Promise<AdminPage<FailedLogDto>> => {
