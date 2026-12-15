@@ -3007,7 +3007,7 @@ The following manifest was generated from the recursive Git tree of the current 
 - [ ] `app/(admin)/admin/page.tsx`
 - [ ] `app/(admin)/admin/reports/page.tsx`
 - [ ] `app/(admin)/admin/route-not-found-logs/page.tsx`
-- [ ] `app/(admin)/admin/users/[userId]/page.tsx`
+- [ ] `app/(admin)/admin/users/[userRef]/page.tsx`
 - [ ] `app/(admin)/admin/users/page.tsx`
 - [ ] `app/(admin)/layout.tsx`
 - [ ] `app/(auth)/forgot-password/page.tsx`
