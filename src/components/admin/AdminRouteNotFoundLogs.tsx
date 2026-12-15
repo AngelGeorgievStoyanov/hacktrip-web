@@ -100,7 +100,6 @@ export function AdminRouteNotFoundLogs() {
                 <TableCell>Date</TableCell>
                 <TableCell>Method</TableCell>
                 <TableCell>IP</TableCell>
-                <TableCell>User</TableCell>
                 <TableCell>Email</TableCell>
                 <TableCell align="right">Details</TableCell>
               </TableRow>
@@ -115,7 +114,6 @@ export function AdminRouteNotFoundLogs() {
                       <TableCell>{formatDate(item.date)}</TableCell>
                       <TableCell>{item.reqMethod ?? '—'}</TableCell>
                       <TableCell>{item.reqIp ?? '—'}</TableCell>
-                      <TableCell>{item.reqUserId ?? '—'}</TableCell>
                       <TableCell>{item.reqUserEmail ?? '—'}</TableCell>
                       <TableCell align="right">
                         <Button
@@ -129,7 +127,7 @@ export function AdminRouteNotFoundLogs() {
                       </TableCell>
                     </TableRow>
                     <TableRow>
-                      <TableCell colSpan={6} sx={getAdminRouteExpandedCellSx(isExpanded)}>
+                      <TableCell colSpan={5} sx={getAdminRouteExpandedCellSx(isExpanded)}>
                         <Collapse in={isExpanded} timeout="auto" unmountOnExit>
                           <Box id={`route-not-found-details-${item.id}`}>
                             <RouteNotFoundLogDetails item={item} />
