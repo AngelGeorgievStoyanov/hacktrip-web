@@ -19,7 +19,7 @@ import {
   ADMIN_PROFILE_IMAGE_UPLOAD_BUTTON_SX,
 } from '@/styles/presets/profile-image';
 
-export function AdminUserProfileImage({ userId }: { userId: string }) {
+export function AdminUserProfileImage({ userRef }: { userRef: string }) {
   const queryClient = useQueryClient();
   const { confirm } = useConfirm();
   const [files, setFiles] = useState<File[]>([]);
@@ -27,14 +27,14 @@ export function AdminUserProfileImage({ userId }: { userId: string }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const imageQuery = useQuery({
-    queryKey: ['admin', 'user', userId, 'image'],
-    queryFn: () => adminApi.getUserProfileImage(userId),
+    queryKey: ['admin', 'user', userRef, 'image'],
+    queryFn: () => adminApi.getUserProfileImage(userRef),
   });
 
   const uploadMutation = useMutation({
-    mutationFn: (file: File) => adminApi.uploadUserProfileImage(userId, file),
+    mutationFn: (file: File) => adminApi.uploadUserProfileImage(userRef, file),
     onSuccess: (image) => {
-      queryClient.setQueryData<ImageDto | null>(['admin', 'user', userId, 'image'], image);
+      queryClient.setQueryData<ImageDto | null>(['admin', 'user', userRef, 'image'], image);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       setFiles([]);
       setError(null);
@@ -43,9 +43,9 @@ export function AdminUserProfileImage({ userId }: { userId: string }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => adminApi.deleteUserProfileImage(userId),
+    mutationFn: () => adminApi.deleteUserProfileImage(userRef),
     onSuccess: () => {
-      queryClient.setQueryData<ImageDto | null>(['admin', 'user', userId, 'image'], null);
+      queryClient.setQueryData<ImageDto | null>(['admin', 'user', userRef, 'image'], null);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       setFiles([]);
       setError(null);
