@@ -38,7 +38,6 @@ export interface RouteNotFoundLogDto {
   reqBody: string | null;
   reqParams: string | null;
   reqIp: string | null;
-  reqUserId: string | null;
   reqUserEmail: string | null;
 }
 
