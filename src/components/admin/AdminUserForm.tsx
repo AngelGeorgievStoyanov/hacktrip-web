@@ -58,22 +58,22 @@ const adminUserFormSchema = adminUserUpdateSchema
   );
 type AdminUserFormValues = z.infer<typeof adminUserFormSchema>;
 
-async function findUserById(userId: string): Promise<AuthUserDto | null> {
+async function findUserByRef(userRef: string): Promise<AuthUserDto | null> {
   const pageSize = ADMIN_PAGE_SIZE_MAX;
   const first = await adminApi.listUsers({ page: 1, pageSize });
-  const inFirst = first.items.find((u) => u.id === userId);
+  const inFirst = first.items.find((u) => u.userRef === userRef);
   if (inFirst) return inFirst;
 
   const totalPages = first.pagination.totalPages ?? 1;
   for (let page = 2; page <= totalPages; page += 1) {
     const result = await adminApi.listUsers({ page, pageSize });
-    const hit = result.items.find((u) => u.id === userId);
+    const hit = result.items.find((u) => u.userRef === userRef);
     if (hit) return hit;
   }
   return null;
 }
 
-export function AdminUserForm({ userId }: { userId: string }) {
+export function AdminUserForm({ userRef }: { userRef: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -88,8 +88,8 @@ export function AdminUserForm({ userId }: { userId: string }) {
     isLoading,
     error: queryError,
   } = useQuery({
-    queryKey: ['admin', 'user', userId],
-    queryFn: () => findUserById(userId),
+    queryKey: ['admin', 'user', userRef],
+    queryFn: () => findUserByRef(userRef),
   });
 
   const {
@@ -119,7 +119,7 @@ export function AdminUserForm({ userId }: { userId: string }) {
   const newPassword = watch('password') ?? '';
 
   const updateMutation = useMutation({
-    mutationFn: (input: AdminUserUpdateInput) => adminApi.updateUser(userId, input),
+    mutationFn: (input: AdminUserUpdateInput) => adminApi.updateUser(userRef, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       router.push('/admin/users');
@@ -129,7 +129,7 @@ export function AdminUserForm({ userId }: { userId: string }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => adminApi.deleteUser(userId),
+    mutationFn: () => adminApi.deleteUser(userRef),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       router.push('/admin/users');
@@ -153,7 +153,7 @@ export function AdminUserForm({ userId }: { userId: string }) {
       </Typography>
       <Typography>Role: {target.role}</Typography>
       <Typography>Status: {target.status}</Typography>
-      <AdminUserProfileImage userId={userId} />
+      <AdminUserProfileImage userRef={userRef} />
       {serverError ? (
         <Alert severity="error" onClose={() => setServerError(null)}>
           {serverError}
